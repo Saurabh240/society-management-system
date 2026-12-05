@@ -165,7 +165,8 @@ export default function ReceivePaymentPage() {
         toast.success(`Payment of $${enteredAmount.toFixed(2)} recorded successfully!`);
       }
 
-      navigate(`/dashboard/associations/${associationId}/units/${unitId}`);
+      // After recording a payment, show the unit ledger so the payment is visible
+      navigate(`/dashboard/associations/${associationId}/units/${unitId}/ledger`);
     } catch (err) {
       console.error("Error recording payment:", err);
       toast.error(err.response?.data?.message || err.response?.data?.error || err.message || "Failed to record payment");

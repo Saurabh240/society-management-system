@@ -1,14 +1,22 @@
 import React, { useState, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import { ChevronLeft, MoreVertical, Plus, Pencil, Eye, DollarSign } from "lucide-react";
+import { MoreVertical, Plus, Pencil, Eye, DollarSign } from "lucide-react";
 import { toast } from "react-toastify";
 import Card from "@/components/ui/Card";
 import Button from "@/components/ui/Button";
-import { getUnitById } from "../unitApi";
+import { getUnitById, getUnitsByAssociation } from "../unitApi";
+import DetailNav from "@/shared/components/DetailNav";
+import useSiblingNav from "@/shared/hooks/useSiblingNav";
 
 export default function UnitView() {
   const { associationId, unitId } = useParams();
   const navigate = useNavigate();
+
+  const pager = useSiblingNav({
+    fetchList: () => getUnitsByAssociation(associationId),
+    currentId: unitId,
+    pathFor: (uid) => `/dashboard/associations/${associationId}/units/view/${uid}`,
+  });
 
   const [unit, setUnit] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -75,14 +83,13 @@ export default function UnitView() {
 
   return (
     <div className="p-6 max-w-6xl mx-auto text-gray-800">
-      {/* Back Button */}
-      <button
-        onClick={() => navigate(`/dashboard/associations/${associationId}`, { state: { activeTab: "Units" } })}
-        className="flex items-center text-blue-900 hover:text-gray-800 mb-4 transition-colors font-medium text-sm group"
-      >
-        <ChevronLeft size={18} className="mr-1 group-hover:-translate-x-1 transition-transform" />
-        <span>Back to {unit.associationName || "Association"}</span>
-      </button>
+      <DetailNav
+        parentLabel={unit.associationName || "Association"}
+        onParent={() => navigate(`/dashboard/associations/${associationId}`)}
+        listLabel="Units"
+        onList={() => navigate(`/dashboard/associations/${associationId}`, { state: { activeTab: "Units" } })}
+        pager={pager}
+      />
 
       <h1 className="text-3xl font-bold mb-8">Unit {unit.unitNumber}</h1>
 
@@ -99,6 +106,13 @@ export default function UnitView() {
                 onClick={() => navigate(`/dashboard/associations/${associationId}/units/${unitId}/ledger`)}
               >
                 View Ledger
+              </Button>
+
+              <Button 
+                variant="outline"
+                onClick={() => navigate(`/dashboard/associations/${associationId}/units/${unitId}/recurring`)}
+              >
+                Recurring Transactions
               </Button>
 
               <Button 
@@ -205,7 +219,13 @@ export default function UnitView() {
                 owners.map((owner, index) => (
                   <tr key={owner.id} className="hover:bg-gray-50 transition-colors">
                     <td className={`border-r border-gray-200 p-4 text-sm text-center font-semibold text-blue-900 ${index === owners.length - 1 ? "rounded-bl-xl" : ""}`}>
-                      {owner.firstName} {owner.lastName}
+                      <button
+                        type="button"
+                        onClick={() => navigate(`/dashboard/associations/${associationId}/units/${unitId}/accounts/${owner.id}`)}
+                        className="font-semibold text-blue-800 hover:underline"
+                      >
+                        {owner.firstName} {owner.lastName}
+                      </button>
                     </td>
 
                     <td className="border-r border-gray-200 p-4 text-sm text-center text-gray-600">

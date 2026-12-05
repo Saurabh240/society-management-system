@@ -29,7 +29,42 @@ public class TenantResolver {
         this.baseDomain = baseDomain.trim().toLowerCase();
     }
 
+    /** Sent by the platform admin console while it shows one tenant read-only. */
+    public static final String VIEW_HEADER = "X-View-Tenant-Id";
+
+    /**
+     * Tenant id a platform admin asked to look at (header + a valid PLATFORM_ADMIN token),
+     * or null. Anyone else's header is ignored.
+     */
+    public Long viewTenant(HttpServletRequest request) {
+        String h = request.getHeader(VIEW_HEADER);
+        String authHeader = request.getHeader("Authorization");
+        if (h == null || h.isBlank() || authHeader == null || !authHeader.startsWith("Bearer ")) return null;
+        try {
+            Claims claims = Jwts.parserBuilder()
+                    .setSigningKey(jwtKey)
+                    .build()
+                    .parseClaimsJws(authHeader.substring(7))
+                    .getBody();
+            if (!"PLATFORM_ADMIN".equals(claims.get("role", String.class))) return null;
+            return Long.valueOf(h.trim());
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    public static boolean isReadOnly(String method) {
+        return "GET".equalsIgnoreCase(method) || "HEAD".equalsIgnoreCase(method)
+                || "OPTIONS".equalsIgnoreCase(method);
+    }
+
     public Long resolve(HttpServletRequest request) {
+
+        // Read-only support view: a platform admin looking at one tenant
+        Long viewed = viewTenant(request);
+        if (viewed != null && isReadOnly(request.getMethod())) {
+            return viewed;
+        }
 
         String host = request.getServerName();
         String h = host == null ? null : host.toLowerCase();

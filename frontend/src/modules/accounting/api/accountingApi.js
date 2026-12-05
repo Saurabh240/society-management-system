@@ -1,6 +1,7 @@
 import httpClient from "@/api/httpClient";
 
-export const getOverview = () => httpClient.get("/api/v1/accounting/overview");
+export const getOverview = (params = {}) =>
+  httpClient.get("/api/v1/accounting/overview", { params });
 
 // COA APIs
 export const getCoaList = (search = "", type = "", page = 0, size = 20) => {
@@ -117,4 +118,4 @@ export const downloadBillAttachment = (billId, attachmentId) =>
       responseType: "blob",
     });
 
-export const getVendors = () => httpClient.get("/api/v1/vendors");
+export const getVendors = () => httpClient.get("/api/v1/vendors");

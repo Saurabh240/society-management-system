@@ -44,9 +44,17 @@ public class Subscription {
     @Column(name = "plan_selected_at")
     private LocalDateTime planSelectedAt;
 
+    /** Comma separated module keys the platform admin has switched off for this tenant. */
+    @Column(name = "disabled_modules", nullable = false, length = 500)
+    private String disabledModules = "";
+
+    /** Last day of the free trial the platform admin granted (null = no trial). */
+    @Column(name = "trial_ends_at")
+    private LocalDate trialEndsAt;
+
     @Column(name = "stripe_customer_id", length = 100)
     private String stripeCustomerId;
 
     @Column(name = "stripe_subscription_id", length = 100)
     private String stripeSubscriptionId;
-}
+}

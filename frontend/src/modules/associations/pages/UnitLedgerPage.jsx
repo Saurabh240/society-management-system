@@ -357,7 +357,7 @@ const UnitLedgerPage = () => {
                   options={[
                     { value: 'All Types', label: 'All Types' },
                     { value: 'charge', label: 'Charge' },
-                    { value: 'Payment', label: 'Payment' },
+                    { value: 'Payment', label: 'Payment (incl. credits)' },
 
                   ]}
               />
@@ -434,7 +434,8 @@ const UnitLedgerPage = () => {
                   {transactions.map((tx) => {
                     // Determine if this transaction is a charge or a payment
                     const isCharge = tx.transactionType === 'CHARGE';
-                    const isPayment = tx.transactionType === 'PAYMENT';
+                    // A credit lowers the balance like a payment, so it sits in the Payments column
+                    const isPayment = tx.transactionType === 'PAYMENT' || tx.transactionType === 'CREDIT';
 
                     return (
                         <tr key={tx.id} className="hover:bg-gray-50">
@@ -456,7 +457,7 @@ const UnitLedgerPage = () => {
                           {/* Type  */}
                           <td className="border-r border-gray-200 p-4 text-sm text-center whitespace-nowrap">
           <span className={`inline-block px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wide ${
-              isCharge ? 'bg-orange-100 text-orange-800' : 'bg-green-100 text-green-800'
+              isCharge ? 'bg-orange-100 text-orange-800' : tx.transactionType === 'CREDIT' ? 'bg-blue-100 text-blue-800' : 'bg-green-100 text-green-800'
           }`}>
             {tx.transactionType}
           </span>

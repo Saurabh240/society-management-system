@@ -62,4 +62,13 @@ public interface InvoiceRepository extends JpaRepository<Invoice, Long> {
     // applies an owner's check.
     List<Invoice> findByUnitIdAndTenantIdAndStatusNotOrderByInvoiceDateAsc(
             Long unitId, Long tenantId, InvoiceStatus status);
+
+    /** Money still owed to the association: invoice total minus what has been paid, for all not-yet-PAID invoices. */
+    @Query("SELECT COALESCE(SUM(i.totalAmount - i.amountPaid), 0) FROM Invoice i " +
+            "WHERE i.tenantId = :tenantId " +
+            "  AND i.associationId = COALESCE(:associationId, i.associationId) " +
+            "  AND i.status <> com.gstech.saas.accounting.invoice.model.InvoiceStatus.PAID")
+    BigDecimal sumOutstandingByTenant(
+            @Param("tenantId") Long tenantId,
+            @Param("associationId") Long associationId);
 }

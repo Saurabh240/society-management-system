@@ -1,10 +1,12 @@
 import React, { useState, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import { ChevronLeft, MoreVertical, Plus, Pencil, Eye } from "lucide-react";
+import { MoreVertical, Plus, Pencil, Eye } from "lucide-react";
 import { toast } from "react-toastify";
 import Card from "@/components/ui/Card";
 import Button from "@/components/ui/Button";
-import { getUnitById } from "../unitApi";
+import { getUnitById, getAllUnits } from "../unitApi";
+import DetailNav from "@/shared/components/DetailNav";
+import useSiblingNav from "@/shared/hooks/useSiblingNav";
 
 export default function AssociationUnitView() {
   // Extract all possible parameter permutations from your two routing tabs
@@ -13,6 +15,12 @@ export default function AssociationUnitView() {
 
   // Resolve the exact unit ID being viewed right now
   const currentUnitId = id || unitId;
+
+  const pager = useSiblingNav({
+    fetchList: getAllUnits,
+    currentId: currentUnitId,
+    pathFor: (uid) => `/dashboard/associations/units/view/${uid}`,
+  });
 
   const [unit, setUnit] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -81,14 +89,13 @@ export default function AssociationUnitView() {
 
   return (
     <div className="p-6 max-w-6xl mx-auto text-gray-800">
-      {/* Back Button */}
-      <button
-        onClick={() => navigate("/dashboard/associations/units")}
-        className="flex items-center text-blue-900 hover:text-gray-800 mb-4 transition-colors font-medium text-sm group"
-      >
-        <ChevronLeft size={18} className="mr-1 group-hover:-translate-x-1 transition-transform" />
-        <span>Back to Association Units</span>
-      </button>
+      <DetailNav
+        parentLabel={unit.associationName || "Association"}
+        onParent={currentAssociationId ? () => navigate(`/dashboard/associations/${currentAssociationId}`) : undefined}
+        listLabel="Units"
+        onList={() => navigate("/dashboard/associations/units")}
+        pager={pager}
+      />
 
       <h1 className="text-3xl font-bold mb-8">Unit {unit.unitNumber}</h1>
 
@@ -99,12 +106,19 @@ export default function AssociationUnitView() {
             <h2 className="text-lg font-semibold">Unit Information</h2>
         
             {/* Actions per Figma: View Ledger | Create Invoice | Receive Payment | Edit Unit */}
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               <Button 
                 variant="outline"
                 onClick={() => navigate(`/dashboard/associations/${currentAssociationId}/units/${currentUnitId}/ledger`)}
               >
                 View Ledger
+              </Button>
+
+              <Button 
+                variant="outline"
+                onClick={() => navigate(`/dashboard/associations/${currentAssociationId}/units/${currentUnitId}/recurring`)}
+              >
+                Recurring Transactions
               </Button>
 
               <Button 
@@ -235,7 +249,13 @@ export default function AssociationUnitView() {
                 owners.map((owner) => (
                   <tr key={owner.id}>
                     <td className="border-r border-gray-200 p-4 text-sm text-center text-gray-600">
-                      {owner.firstName} {owner.lastName}
+                      <button
+                        type="button"
+                        onClick={() => navigate(`/dashboard/associations/${currentAssociationId}/units/${currentUnitId}/accounts/${owner.id}`)}
+                        className="font-semibold text-blue-800 hover:underline"
+                      >
+                        {owner.firstName} {owner.lastName}
+                      </button>
                     </td>
                     <td className="border-r border-gray-200 p-4 text-sm text-center text-gray-600">
                       {owner.email || "—"}

@@ -24,6 +24,56 @@ import java.util.List;
 public interface LedgerRepository extends JpaRepository<Ledger, Long>,
         JpaSpecificationExecutor<Ledger> {
 
+    /**
+     * Net balance of all accounts of one type for ONE accounting basis, expressed as
+     * credits minus debits (use for INCOME) - ledger lines are stored once per basis, so
+     * filtering on the basis is what stops figures being double counted.
+     */
+    @Query("""
+SELECT COALESCE(SUM(l.credit - l.debit), 0)
+FROM Ledger l
+JOIN Coa c ON c.id = l.accountId
+WHERE l.tenantId = :tenantId
+  AND c.tenantId = :tenantId
+  AND c.accountType = :accountType
+  AND c.isDeleted = false
+  AND l.accountingBasis = :basis
+  AND l.associationId = COALESCE(:associationId, l.associationId)
+  AND l.date >= COALESCE(:from, l.date)
+  AND l.date <= COALESCE(:to, l.date)
+""")
+    BigDecimal sumNetCreditByAccountTypeAndBasis(
+            @Param("tenantId") Long tenantId,
+            @Param("accountType") AccountType accountType,
+            @Param("associationId") Long associationId,
+            @Param("from") LocalDate from,
+            @Param("to") LocalDate to,
+            @Param("basis") AccountingBasis basis
+    );
+
+    /** Debits minus credits for one basis (use for EXPENSES). */
+    @Query("""
+SELECT COALESCE(SUM(l.debit - l.credit), 0)
+FROM Ledger l
+JOIN Coa c ON c.id = l.accountId
+WHERE l.tenantId = :tenantId
+  AND c.tenantId = :tenantId
+  AND c.accountType = :accountType
+  AND c.isDeleted = false
+  AND l.accountingBasis = :basis
+  AND l.associationId = COALESCE(:associationId, l.associationId)
+  AND l.date >= COALESCE(:from, l.date)
+  AND l.date <= COALESCE(:to, l.date)
+""")
+    BigDecimal sumNetDebitByAccountTypeAndBasis(
+            @Param("tenantId") Long tenantId,
+            @Param("accountType") AccountType accountType,
+            @Param("associationId") Long associationId,
+            @Param("from") LocalDate from,
+            @Param("to") LocalDate to,
+            @Param("basis") AccountingBasis basis
+    );
+
     @Query("""
 SELECT COALESCE(SUM(l.credit), 0)
 FROM Ledger l
@@ -151,4 +201,4 @@ WHERE l.tenantId = :tenantId
             @Param("from")          LocalDate from,
             @Param("to")            LocalDate to);
 
-}
+}

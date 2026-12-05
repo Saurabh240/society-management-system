@@ -12,7 +12,7 @@ const FEATURES = [
 ];
 
 const STEPS = [
-  { num: "1", title: "Create Your Account",  desc: "Sign up in 30 seconds. No credit card required during your 14-day free trial." },
+  { num: "1", title: "Create Your Account",  desc: "Sign up in 30 seconds. Start free with 15 units - no credit card required." },
   { num: "2", title: "Set Up Your Society",  desc: "Add your association, units, and import resident data. We guide you every step." },
   { num: "3", title: "Invite Your Team",     desc: "Add committee members, accountants, and residents with the right roles and permissions." },
   { num: "4", title: "Go Live",              desc: "Start collecting dues, managing accounts, and communicating with residents instantly." },
@@ -20,38 +20,44 @@ const STEPS = [
 
 const PLANS = [
   {
-    name: "Starter", popular: false,
-    desc: "Perfect for small societies just getting started.",
-    priceBase: 999, priceComm: 1499,
-    period: "per month · up to 50 units",
-    features: ["Association Management", "Chart of Accounts", "Basic Accounting", "Up to 2 Admin Users", "Email Support"],
-    cta: "Start Free Trial", ctaStyle: "outline",
+    name: "Free", popular: false, price: "0", unit: "15 units included",
+    desc: "Everything you need to run a small community.",
+    period: "free forever · no credit card required",
+    features: ["15 units free", "All HOA community accounting & maintenance", "Financial & community reporting", "No credit card required"],
+    cta: "Get Started Free", ctaStyle: "outline", to: "/signup",
   },
   {
-    name: "Professional", popular: true,
-    desc: "The complete solution for growing societies.",
-    priceBase: 2499, priceComm: 3499,
-    period: "per month · up to 200 units",
-    features: ["Everything in Starter", "Full Accounting Suite", "Banking & Bills", "Reports & Analytics", "Up to 10 Admin Users", "Priority Support"],
-    cta: "Start Free Trial", ctaStyle: "accent",
+    name: "Basic", popular: false, price: "1.00", unit: "per unit / month",
+    desc: "Start free for 30 days, cancel anytime during the trial.",
+    period: "30 days free, then billed per unit",
+    features: ["Full community accounting & maintenance", "Financial & community reporting", "Email communication"],
+    cta: "Start 30-day Free Trial", ctaStyle: "outline", to: "/signup",
   },
   {
-    name: "Enterprise", popular: false,
-    desc: "For large societies and management companies.",
-    priceBase: 5999, priceComm: 7999,
-    period: "per month · unlimited units",
-    features: ["Everything in Professional", "Multiple Associations", "Unlimited Admin Users", "Custom Reports", "Dedicated Account Manager", "SLA Guarantee"],
-    cta: "Contact Sales", ctaStyle: "outline",
+    name: "Standard", popular: true, price: "1.20", unit: "per unit / month",
+    desc: "Add messaging to reach every resident.",
+    period: "30 days free, then billed per unit",
+    features: ["Everything in Basic", "Messaging (text messages)"],
+    cta: "Start 30-day Free Trial", ctaStyle: "accent", to: "/signup",
+  },
+  {
+    name: "Premium", popular: false, price: "1.40", unit: "per unit / month",
+    desc: "The complete suite, including task management.",
+    period: "30 days free, then billed per unit",
+    features: ["Everything in Standard", "Task management"],
+    cta: "Start 30-day Free Trial", ctaStyle: "outline", to: "/signup",
   },
 ];
 
+const PRICE_PER_UNIT = { BASIC: 1.0, STANDARD: 1.2, PREMIUM: 1.4 };
+
 const FAQS = [
-  { q: "Is there a free trial?",               a: "Yes! Every plan comes with a 14-day free trial. No credit card required. Once your trial expires, you'll be redirected to choose a subscription plan to continue." },
-  { q: "Can I manage multiple associations?",   a: "Yes. The Enterprise plan supports multiple associations under one account, each with its own units, residents, accounting, and reports." },
-  { q: "What is the Communication module?",     a: "The Communication module lets you send emails and announcements to residents or board members. It includes scheduling, templates, and delivery tracking — available as an add-on." },
+  { q: "Is there a free trial?",               a: "Yes. The Free plan covers up to 15 units forever with no credit card. Basic, Standard and Premium start with a 30-day free trial and you can cancel anytime during it. You can also book a demo with sample data." },
+  { q: "Can I manage multiple associations?",   a: "Yes. Every plan supports multiple associations under one account, each with its own units, residents, accounting, and reports." },
+  { q: "What is the Communication module?",     a: "Email communication is included from the Basic plan. Standard adds messaging (text messages) and Premium adds task management." },
   { q: "How secure is my data?",                a: "We use bank-grade encryption and follow industry-standard security practices. Your data is hosted on secure cloud servers with regular backups and 99.9% uptime SLA." },
   { q: "Can I cancel anytime?",                 a: "Absolutely. No long-term contracts. Cancel your subscription at any time and your data remains accessible until the end of your billing period." },
-  { q: "Do you offer customer support?",        a: "All plans include email support. Professional and Enterprise plans include priority support. Enterprise also includes a dedicated account manager." },
+  { q: "Do you offer customer support?",        a: "All plans include email support." },
 ];
 
 // ─── Sub-components ───────────────────────────────────────────────────────────
@@ -71,6 +77,13 @@ const NavBar = ({ navigate }) => (
       ))}
     </ul>
     <div className="flex items-center gap-3">
+      <button
+        onClick={() => navigate("/book-demo")}
+        className="hidden sm:inline-block text-sm font-semibold px-4 py-2 rounded-lg border-2 transition hover:opacity-80"
+        style={{ borderColor: "var(--color-primary)", color: "var(--color-primary)" }}
+      >
+        Book a Demo
+      </button>
       <button
         onClick={() => navigate("/login")}
         className="px-5 py-2 text-sm font-semibold rounded-lg border-2 transition-all"
@@ -155,14 +168,12 @@ const FaqItem = ({ q, a }) => {
 // ─── Main Page ─────────────────────────────────────────────────────────────────
 export default function LandingPage() {
   const navigate = useNavigate();
-  const [commEnabled, setCommEnabled] = useState(false);
-  const [calcUnits, setCalcUnits]     = useState(100);
-  const [calcComm, setCalcComm]       = useState(false);
+  const [calcUnits, setCalcUnits] = useState(100);
+  const [calcPlan, setCalcPlan]   = useState("STANDARD");
 
   const calcPrice = () => {
-    let base = calcUnits <= 50 ? 999 : calcUnits <= 200 ? 2499 : 5999;
-    if (calcComm) base += 500;
-    return `₹${base.toLocaleString("en-IN")}`;
+    if (calcUnits <= 15) return "$0.00";
+    return `$${(calcUnits * PRICE_PER_UNIT[calcPlan]).toFixed(2)}`;
   };
 
   return (
@@ -293,30 +304,14 @@ export default function LandingPage() {
             <h2 className="text-4xl font-extrabold mb-4" style={{ color: "var(--color-primary)" }}>
               Plans for every <span style={{ color: "#4C9E6E" }}>stage of growth</span>
             </h2>
-            <p className="text-gray-500 text-lg max-w-xl mx-auto">Simple, transparent pricing. No hidden fees. Cancel anytime.</p>
-          </div>
-
-          {/* Toggle */}
-          <div className="flex items-center justify-center gap-4 mb-12">
-            <span className={`text-sm font-semibold ${!commEnabled ? "text-[var(--color-primary)]" : "text-gray-400"}`}>Without Communication</span>
-            <button
-              onClick={() => setCommEnabled(!commEnabled)}
-              className="relative w-14 h-7 rounded-full transition-colors duration-200"
-              style={{ backgroundColor: "var(--color-primary)" }}
-            >
-              <span className={`absolute top-1 left-1 w-5 h-5 bg-white rounded-full shadow transition-transform duration-200 ${commEnabled ? "translate-x-7" : ""}`} />
-            </button>
-            <span className={`text-sm font-semibold flex items-center gap-2 ${commEnabled ? "text-[var(--color-primary)]" : "text-gray-400"}`}>
-              With Communication
-              <span className="text-[10px] font-bold text-white px-2 py-0.5 rounded-full" style={{ backgroundColor: "#4C9E6E" }}>+Email</span>
-            </span>
+            <p className="text-gray-500 text-lg max-w-xl mx-auto">Pick a plan, choose how many units you need, and pay only for those units.</p>
           </div>
 
           {/* Cards */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 max-w-5xl mx-auto">
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6 max-w-7xl mx-auto">
             {PLANS.map((plan) => (
               <div key={plan.name}
-                className={`rounded-2xl p-9 border-2 relative transition-all duration-200 ${plan.popular ? "scale-105 shadow-2xl" : "border-gray-200 bg-white"}`}
+                className={`rounded-2xl p-8 border-2 relative transition-all duration-200 ${plan.popular ? "xl:scale-105 shadow-2xl" : "border-gray-200 bg-white"}`}
                 style={plan.popular ? { backgroundColor: "var(--color-primary)", borderColor: "var(--color-primary)" } : {}}
               >
                 {plan.popular && (
@@ -330,8 +325,9 @@ export default function LandingPage() {
                 <p className={`text-sm mb-6 leading-relaxed ${plan.popular ? "text-white/60" : "text-gray-400"}`}>{plan.desc}</p>
                 <div className={`pb-6 mb-6 border-b ${plan.popular ? "border-white/20" : "border-gray-200"}`}>
                   <div className={`text-4xl font-extrabold ${plan.popular ? "text-white" : ""}`} style={!plan.popular ? { color: "var(--color-primary)" } : {}}>
-                    <sup className="text-xl align-top mt-2">₹</sup>
-                    {(commEnabled ? plan.priceComm : plan.priceBase).toLocaleString("en-IN")}
+                    <sup className="text-xl align-top mt-2">$</sup>
+                    {plan.price}
+                    <span className={`text-sm font-medium ml-2 ${plan.popular ? "text-white/60" : "text-gray-400"}`}>{plan.unit}</span>
                   </div>
                   <div className={`text-xs mt-1 ${plan.popular ? "text-white/50" : "text-gray-400"}`}>{plan.period}</div>
                 </div>
@@ -343,7 +339,7 @@ export default function LandingPage() {
                   ))}
                 </ul>
                 <button
-                  onClick={() => navigate("/signup")}
+                  onClick={() => navigate(plan.to)}
                   className="w-full py-3 rounded-xl font-bold text-sm transition hover:opacity-90"
                   style={
                     plan.ctaStyle === "accent"
@@ -359,9 +355,14 @@ export default function LandingPage() {
             ))}
           </div>
 
-          <p className="text-center text-sm text-gray-400 mt-8">
-            🎉 All plans include a <button onClick={() => navigate("/signup")} className="font-semibold" style={{ color: "var(--color-primary)" }}>14-day free trial</button>. No credit card required. Once trial expires, you'll be redirected to choose a subscription.
+          <p className="text-center text-sm text-gray-500 mt-8">
+            After choosing a plan you select how many units you want and are billed accordingly. Paid plans start with a 30-day free trial - cancel anytime during the trial.
           </p>
+          <div className="text-center mt-6">
+            <button onClick={() => navigate("/book-demo")} className="px-6 py-3 rounded-xl font-bold text-sm text-white transition hover:opacity-90" style={{ backgroundColor: "var(--color-primary)" }}>
+              Want to see it first? Book a Demo
+            </button>
+          </div>
         </div>
       </section>
 
@@ -376,7 +377,7 @@ export default function LandingPage() {
           </div>
           <div className="max-w-2xl mx-auto bg-white rounded-2xl p-12 shadow-lg border border-gray-200">
             <h3 className="text-2xl font-bold mb-2" style={{ color: "var(--color-primary)" }}>Price Calculator</h3>
-            <p className="text-gray-400 text-sm mb-8">Estimate your monthly cost based on your society's size and needs.</p>
+            <p className="text-gray-400 text-sm mb-8">Estimate your monthly cost after the 30-day free trial.</p>
             <div className="mb-6">
               <label className="block text-sm font-semibold mb-2" style={{ color: "var(--color-primary)" }}>Number of Units</label>
               <input
@@ -389,17 +390,19 @@ export default function LandingPage() {
               />
             </div>
             <div className="mb-8">
-              <label className="block text-sm font-semibold mb-2" style={{ color: "var(--color-primary)" }}>Include Communication Module?</label>
+              <label className="block text-sm font-semibold mb-2" style={{ color: "var(--color-primary)" }}>Plan</label>
               <select
-                value={calcComm ? "yes" : "no"}
-                onChange={(e) => setCalcComm(e.target.value === "yes")}
+                value={calcPlan}
+                onChange={(e) => setCalcPlan(e.target.value)}
                 className="w-full border-2 border-gray-200 rounded-xl px-4 py-3 text-base focus:outline-none"
                 onFocus={e => e.target.style.borderColor = "var(--color-primary)"}
                 onBlur={e => e.target.style.borderColor = "#e5e7eb"}
               >
-                <option value="no">No — Accounting only</option>
-                <option value="yes">Yes — Accounting + Communication</option>
+                <option value="BASIC">Basic - $1.00 / unit</option>
+                <option value="STANDARD">Standard - $1.20 / unit</option>
+                <option value="PREMIUM">Premium - $1.40 / unit</option>
               </select>
+              {calcUnits <= 15 && <p className="text-xs text-gray-500 mt-2">15 units or fewer are free on the Free plan.</p>}
             </div>
             <div className="flex items-center justify-between rounded-2xl p-6" style={{ backgroundColor: "var(--color-primary)" }}>
               <div>
@@ -486,7 +489,11 @@ export default function LandingPage() {
         </div>
         <div className="border-t pt-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs" style={{ borderColor: "rgba(255,255,255,0.1)", color: "rgba(255,255,255,0.3)" }}>
           <span>©2026 GSTechSystem. All rights reserved.</span>
-          <span>Made with ❤️ for housing societies</span>
+          <span className="flex items-center gap-4">
+            <a href="/legal/privacy" className="underline hover:text-white">Privacy Policy</a>
+            <a href="/legal/security" className="underline hover:text-white">Security</a>
+            <a href="/legal/terms" className="underline hover:text-white">Terms of Use</a>
+          </span>
         </div>
       </footer>
     </div>

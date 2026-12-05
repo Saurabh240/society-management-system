@@ -1,15 +1,22 @@
 import React, { useState, useEffect } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { toast } from "react-toastify";
-import { ArrowLeft, Loader2, Pencil, Trash2 } from "lucide-react";
+import { Loader2, Pencil, Trash2 } from "lucide-react";
 
 import Button from "@/components/ui/Button";
-import { getVendorById, deleteVendor } from "@/modules/maintenance/api/maintenanceApi";
+import DetailNav from "@/shared/components/DetailNav";
+import useSiblingNav from "@/shared/hooks/useSiblingNav";
+import { getVendorById, getVendors, deleteVendor } from "@/modules/maintenance/api/maintenanceApi";
 
 export default function ViewVendor() {
   const { id } = useParams();
   const navigate = useNavigate();
   const [loading, setLoading] = useState(true);
+  const pager = useSiblingNav({
+    fetchList: getVendors,
+    currentId: id,
+    pathFor: (vid) => `/dashboard/maintenance/view/${vid}`,
+  });
   const [vendor, setVendor] = useState(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -67,12 +74,11 @@ export default function ViewVendor() {
 
   return (
     <div className="p-6 max-w-5xl mx-auto">
-      <button
-        onClick={() => navigate("/dashboard/maintenance")}
-        className="flex items-center text-sm text-gray-500 hover:text-gray-700 mb-4"
-      >
-        <ArrowLeft size={16} className="mr-1" /> Back to Vendors
-      </button>
+      <DetailNav
+        listLabel="Vendors"
+        onList={() => navigate("/dashboard/maintenance")}
+        pager={pager}
+      />
 
     <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
       {/* Header */}
@@ -182,4 +188,4 @@ export default function ViewVendor() {
     </div>
     </div>
   );
-}
+}

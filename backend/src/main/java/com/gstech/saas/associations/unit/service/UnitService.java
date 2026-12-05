@@ -205,7 +205,7 @@ public class UnitService {
 
     private void checkUnitLimit(Long tenantId) {
         if (unitRepository.countByTenantId(tenantId) >= subscriptionService.getUnitLimit(tenantId)) {
-            throw new UnitExceptions("Unit limit reached for this subscription", HttpStatus.PAYMENT_REQUIRED);
+            throw new UnitExceptions("Unit limit reached for your plan. Upgrade your plan or add more units under Settings > Billing.", HttpStatus.PAYMENT_REQUIRED);
         }
     }
 
@@ -274,4 +274,4 @@ public class UnitService {
                 unitOwner.isBoardMember(),
                 owner.getCreatedAt());
     }
-}
+}

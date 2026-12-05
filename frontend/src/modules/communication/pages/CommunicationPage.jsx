@@ -1,18 +1,40 @@
+import { useEffect } from "react";
 import { useNavigate, useLocation, Outlet } from "react-router-dom";
+import useModules from "@/platform/subscription/useModules";
 
 const TABS = [
-  { id: "emails",        label: "Emails"        },
-  { id: "mailings",      label: "Mailings"      },
-  { id: "templates",     label: "Templates"     },
-  { id: "text-messages", label: "Text Messages" },
+  { id: "emails",        label: "Emails",        module: "communication.email"     },
+  { id: "mailings",      label: "Mailings",      module: "communication.mailing"   },
+  { id: "templates",     label: "Templates",     module: "communication.templates" },
+  { id: "text-messages", label: "Text Messages", module: "communication.sms"       },
 ];
 
 export default function CommunicationPage() {
   const navigate = useNavigate();
   const { pathname } = useLocation();
 
+  const { isOn } = useModules();
+  const tabs = TABS.filter((t) => isOn(t.module));
+
   // Determine active tab from URL
   const activeTab = TABS.find((t) => pathname.includes(t.id))?.id || "emails";
+
+  // Sent to a tab the plan does not include (old link, bookmark) -> first allowed tab
+  useEffect(() => {
+    if (tabs.length && !tabs.some((t) => t.id === activeTab)) {
+      navigate(`/dashboard/communication/${tabs[0].id}`, { replace: true });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeTab, tabs.length]);
+
+  if (tabs.length === 0) {
+    return (
+      <div>
+        <h2 className="text-2xl font-semibold text-gray-900 mb-6">Communication</h2>
+        <p className="text-gray-500">Communication is not included in your current plan.</p>
+      </div>
+    );
+  }
 
   return (
     <div>
@@ -21,7 +43,7 @@ export default function CommunicationPage() {
       {/* Tab bar — URL driven, scrollable on mobile */}
       <div className="overflow-x-auto border-b border-gray-200 mb-6">
         <div className="flex min-w-max">
-          {TABS.map((tab) => (
+          {tabs.map((tab) => (
             <button
               key={tab.id}
               onClick={() => navigate(tab.id)}

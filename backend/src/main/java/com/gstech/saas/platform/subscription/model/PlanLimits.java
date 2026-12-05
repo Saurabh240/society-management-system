@@ -7,6 +7,9 @@ public final class PlanLimits {
     /** Number of units included free in both FREE and STANDARD plans. */
     public static final int FREE_UNIT_LIMIT = 15;
 
+    /** Unit limit used for the PREMIUM plan (effectively unlimited). */
+    public static final int UNLIMITED_UNITS = 1_000_000;
+
     /** Price in cents per unit above FREE_UNIT_LIMIT for STANDARD plan. */
     public static final int PAID_PRICE_PER_UNIT_CENTS = 100; // $1.00
 
@@ -25,4 +28,4 @@ public final class PlanLimits {
     public static double calculateMonthlyChargeDollars(int totalUnits) {
         return calculateMonthlyChargeCents(totalUnits) / 100.0;
     }
-}
+}

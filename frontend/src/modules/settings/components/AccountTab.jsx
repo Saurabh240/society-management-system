@@ -3,6 +3,7 @@ import { getAccountInfo, updateAccountInfo } from "@/modules/settings/api/settin
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
 import { toast } from "react-toastify";
+import StateSelect from "@/shared/components/StateSelect";
 
 const AccountTab = () => {
   const [account,   setAccount]   = useState(null);
@@ -132,7 +133,7 @@ const AccountTab = () => {
 
             <div className="grid grid-cols-3 gap-5">
               <Input label="City"     name="city"    value={formData?.city    ?? ""} onChange={handleChange} />
-              <Input label="State"    name="state"   value={formData?.state   ?? ""} onChange={handleChange} />
+              <StateSelect label="State" name="state" value={formData?.state ?? ""} onChange={handleChange} />
               <Input label="ZIP Code" name="zipCode" value={formData?.zipCode ?? ""} onChange={handleChange} />
             </div>
 

@@ -5,6 +5,7 @@ import Card from "../../components/ui/Card";
 import Input from "../../components/ui/Input";
 import { Mail, Lock, User, Eye, EyeOff, Building2, Phone, Globe, ChevronLeft, ChevronRight, CheckCircle } from "lucide-react";
 import { signup, checkCompanyName } from "../../platform/auth/authService";
+import StateSelect, { isValidZipCode } from "../../shared/components/StateSelect";
 
 // ── Stepper indicator ─────────────────────────────────────────────────────────
 function Stepper({ step }) {
@@ -72,6 +73,7 @@ const Signup = () => {
   // ── Step 2: Company fields ──────────────────────────────────────────────────
   const [company, setCompany] = useState({
     companyName: "", industry: "", companySize: "", phone: "", website: "",
+    streetAddress: "", city: "", state: "", zipCode: "", companyEmail: "",
   });
   const [companyNameStatus, setCompanyNameStatus] = useState("idle"); // idle | checking | available | taken
   const debounceRef = useRef(null);
@@ -134,6 +136,8 @@ const Signup = () => {
     const e = {};
     if (!company.companyName.trim()) e.companyName = "Company name is required";
     if (companyNameStatus === "taken") e.companyName = "Company name already taken";
+    if (company.zipCode && !isValidZipCode(company.zipCode)) e.zipCode = "Invalid ZIP (e.g. 12345 or 12345-6789)";
+    if (company.companyEmail && !/^\S+@\S+\.\S+$/.test(company.companyEmail)) e.companyEmail = "Invalid email";
     return e;
   };
 
@@ -159,6 +163,12 @@ const Signup = () => {
         companyName:  company.companyName.trim(),
         // Optional fields — only sent if filled in
         ...(company.phone   ? { phone:      company.phone.trim()   } : {}),
+        ...(company.streetAddress ? { streetAddress: company.streetAddress.trim() } : {}),
+        ...(company.city          ? { city:          company.city.trim()          } : {}),
+        ...(company.state         ? { state:         company.state                } : {}),
+        ...(company.zipCode       ? { zipCode:       company.zipCode.trim()       } : {}),
+        // company email defaults to the signup email on the server when left blank
+        ...(company.companyEmail  ? { companyEmail:  company.companyEmail.trim()  } : {}),
         ...(company.website ? { accountUrl: company.website.trim() } : {}),
       });
       navigate("/login", { state: { message: "Account created! Please log in." } });
@@ -292,6 +302,23 @@ const Signup = () => {
                     value={company.phone} onChange={handleCompany}
                     leftIcon={<Phone size={16} />}
                     helperText="Optional" />
+
+                  <Input label="Company Email" name="companyEmail" placeholder="info@yourcompany.com"
+                    value={company.companyEmail} onChange={handleCompany}
+                    error={errors.companyEmail}
+                    helperText="Optional — defaults to your login email" />
+
+                  <Input label="Street Address" name="streetAddress" placeholder="123 Main Street"
+                    value={company.streetAddress} onChange={handleCompany}
+                    helperText="Optional" />
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <Input label="City" name="city" value={company.city} onChange={handleCompany} />
+                    <StateSelect label="State" name="state" value={company.state} onChange={handleCompany} />
+                  </div>
+
+                  <Input label="ZIP Code" name="zipCode" placeholder="12345"
+                    value={company.zipCode} onChange={handleCompany} error={errors.zipCode} />
 
                   <Input label="Website" name="website" placeholder="https://yourcompany.com"
                     value={company.website} onChange={handleCompany}

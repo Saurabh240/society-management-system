@@ -5,6 +5,8 @@ import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
 import Select from "@/components/ui/Select";
 
+import Pagination from "@/shared/components/Pagination";
+import usePagination from "@/shared/hooks/usePagination";
 const ROLE_OPTIONS = [
   { value: "TENANT_ADMIN", label: "Tenant Admin" },
   { value: "MANAGER",      label: "Manager"      },
@@ -19,9 +21,11 @@ const STATUS_BADGE = {
 
 export default function UserManagementPage() {
   const [users, setUsers]           = useState([]);
+  const pg = usePagination(users, 10);
+  const pagedRows = pg.pageItems;
   const [loading, setLoading]       = useState(false);
   const [showInvite, setShowInvite] = useState(false);
-  const [form, setForm]             = useState({ name: "", email: "", role: "TENANT_ADMIN" });
+  const [form, setForm]             = useState({ firstName: "", lastName: "", email: "", role: "TENANT_ADMIN" });
   const [formErrors, setFormErrors] = useState({});
   const [submitting, setSubmitting] = useState(false);
 
@@ -47,7 +51,8 @@ export default function UserManagementPage() {
 
   const validate = () => {
     const errors = {};
-    if (!form.name.trim())  errors.name  = "Name is required";
+    if (!form.firstName.trim()) errors.firstName = "First name is required";
+    if (!form.lastName.trim())  errors.lastName  = "Last name is required";
     if (!form.email.trim()) errors.email = "Email is required";
     if (!form.role)         errors.role  = "Role is required";
     setFormErrors(errors);
@@ -59,10 +64,15 @@ export default function UserManagementPage() {
     if (!validate()) return;
     try {
       setSubmitting(true);
-      await httpClient.post("/users/invite", form);
+      await httpClient.post("/users/invite", {
+        firstName: form.firstName.trim(),
+        lastName:  form.lastName.trim(),
+        email:     form.email.trim(),
+        role:      form.role,
+      });
       toast.success("User invited successfully");
       setShowInvite(false);
-      setForm({ name: "", email: "", role: "TENANT_ADMIN" });
+      setForm({ firstName: "", lastName: "", email: "", role: "TENANT_ADMIN" });
       fetchUsers();
     } catch (err) {
       const msg = err.response?.data?.message || err.response?.data?.error || "Failed to invite user";
@@ -107,15 +117,24 @@ export default function UserManagementPage() {
       {showInvite && (
         <div className="bg-white border border-gray-200 rounded-xl shadow-sm p-6 mb-6">
           <h3 className="text-lg font-semibold text-gray-800 mb-4">Invite New User</h3>
-          <form onSubmit={handleInvite} className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <form onSubmit={handleInvite} className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <Input
-              label="Full Name"
-              name="name"
-              value={form.name}
+              label="First Name"
+              name="firstName"
+              value={form.firstName}
               onChange={handleChange}
-              placeholder="Jane Doe"
+              placeholder="Jane"
               required
-              error={formErrors.name}
+              error={formErrors.firstName}
+            />
+            <Input
+              label="Last Name"
+              name="lastName"
+              value={form.lastName}
+              onChange={handleChange}
+              placeholder="Doe"
+              required
+              error={formErrors.lastName}
             />
             <Input
               label="Email"
@@ -136,7 +155,7 @@ export default function UserManagementPage() {
               required
               error={formErrors.role}
             />
-            <div className="md:col-span-3 flex gap-3 justify-end">
+            <div className="md:col-span-2 flex gap-3 justify-end">
               <Button type="button" variant="outline" onClick={() => setShowInvite(false)}>Cancel</Button>
               <Button type="submit" variant="primary" disabled={submitting}>
                 {submitting ? "Inviting..." : "Send Invite"}
@@ -164,7 +183,7 @@ export default function UserManagementPage() {
             ) : users.length === 0 ? (
               <tr><td colSpan={5} className="p-10 text-center text-gray-500">No users found.</td></tr>
             ) : (
-              users.map((user) => (
+              pagedRows.map((user) => (
                 <tr key={user.id} className="hover:bg-gray-50 transition-colors">
                   <td className="border-r border-gray-300 p-4 text-sm font-semibold text-gray-900">{user.name}</td>
                   <td className="border-r border-gray-300 p-4 text-sm text-gray-700">{user.email}</td>
@@ -196,6 +215,8 @@ export default function UserManagementPage() {
           </tbody>
         </table>
       </div>
+
+      <Pagination {...pg.paginationProps} />
     </div>
   );
 }

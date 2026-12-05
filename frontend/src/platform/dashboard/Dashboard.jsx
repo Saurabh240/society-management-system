@@ -4,12 +4,15 @@ import { useState, useRef, useEffect } from "react";
 import Sidebar from "../layout/Sidebar";
 import { clearStorage } from "../../shared/utils/storage";
 import { ChevronDown } from "lucide-react";
+import Footer from "../layout/Footer";
+import ViewTenantBanner from "../admin/ViewTenantBanner";
 
-const Dashboard = () => {
+const Dashboard = ({ viewTenant = null }) => {
   const navigate = useNavigate();
   const dropdownRef = useRef(null);
   const [open, setOpen] = useState(false);
   const role = localStorage.getItem("role") || "User";
+  const displayName = viewTenant ? "Platform Admin" : role;
 
   const handleLogout = () => {
     clearStorage();
@@ -29,14 +32,14 @@ const Dashboard = () => {
 
   return (
     <div className="flex h-screen bg-gray-100 overflow-hidden">
-      <Sidebar />
+      <Sidebar viewMode={!!viewTenant} />
 
       <div className="flex-1 flex flex-col min-w-0">
         {/* HEADER */}
         <header className="h-16 bg-white shadow flex items-center justify-between px-4 md:px-6 shrink-0">
           {/* Left: spacer on mobile to avoid hamburger overlap */}
           <h1 className="text-base md:text-xl font-semibold text-gray-800 pl-12 md:pl-0">
-            Welcome
+            {viewTenant ? "PLATFORM ADMIN" : "Welcome"}
           </h1>
 
           {/* Profile Dropdown */}
@@ -49,10 +52,10 @@ const Dashboard = () => {
   className="w-8 h-8 md:w-9 md:h-9 rounded-full text-white flex items-center justify-center font-semibold text-sm"
   style={{ backgroundColor: "var(--color-primary)" }}
 >
-  {role.charAt(0)}
+  {displayName.charAt(0)}
 </div>
               <div className="hidden sm:flex flex-col text-sm">
-                <span className="font-medium text-gray-800">{role}</span>
+                <span className="font-medium text-gray-800">{displayName}</span>
               </div>
               <ChevronDown size={16} className="text-gray-500" />
             </div>
@@ -70,13 +73,17 @@ const Dashboard = () => {
           </div>
         </header>
 
+        {/* Platform admin looking at this tenant read-only */}
+        {viewTenant && <ViewTenantBanner />}
+
         {/* Unit limit banner — shows for FREE plan when near/at limit */}
-        <UnitLimitBanner />
+        {!viewTenant && <UnitLimitBanner />}
 
         {/* Main content —  */}
         <main className="flex-1 overflow-y-auto p-4 md:p-6 pb-20 md:pb-6">
           <Outlet />
         </main>
+        <Footer />
       </div>
     </div>
   );

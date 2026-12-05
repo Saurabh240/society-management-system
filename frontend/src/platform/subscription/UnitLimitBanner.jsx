@@ -22,10 +22,7 @@ export default function UnitLimitBanner() {
 
   const { plan, isAtLimit, unitsRemaining } = status;
 
-  // STANDARD plan → no banner
-  if (plan === "STANDARD") return null;
-
-  // FREE plan, plenty of units → no banner
+  // Plenty of units left → no banner
   if (!isAtLimit && unitsRemaining > 3) return null;
 
   const atLimit = isAtLimit;
@@ -42,8 +39,10 @@ export default function UnitLimitBanner() {
           : <AlertTriangle size={16} className="flex-shrink-0" />}
         <span>
           {atLimit
-            ? "You've reached the 15-unit FREE limit. Upgrade to continue adding units."
-            : `You have ${unitsRemaining} free unit${unitsRemaining === 1 ? "" : "s"} remaining on your Free Trial.`}
+            ? (plan === "FREE"
+                ? "You've reached the 15-unit free limit. Choose a plan to add more units."
+                : "You've reached your unit limit. Add more units to continue.")
+            : `You have ${unitsRemaining} unit${unitsRemaining === 1 ? "" : "s"} remaining on your plan.`}
         </span>
       </div>
 
@@ -53,7 +52,7 @@ export default function UnitLimitBanner() {
           className={`flex items-center gap-1 font-semibold underline underline-offset-2 whitespace-nowrap
             ${atLimit ? "text-red-700 hover:text-red-900" : "text-amber-700 hover:text-amber-900"}`}>
           <ArrowUpCircle size={14} />
-          Upgrade Plan
+          {plan === "FREE" ? "Upgrade Plan" : "Add Units"}
         </button>
         <button
           onClick={() => setDismissed(true)}

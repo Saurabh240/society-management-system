@@ -1,4 +1,5 @@
 import { useState } from "react";
+import useModules from "../subscription/useModules";
 import { NavLink, useLocation } from "react-router-dom";
 import {
   Home,
@@ -13,6 +14,8 @@ import {
   Menu,
   HelpCircle,
   FileText,
+  CalendarCheck,
+  CheckSquare,
 } from "lucide-react";
 
 const linkClass = ({ isActive }) =>
@@ -28,7 +31,8 @@ const subLinkClass = ({ isActive }) =>
 const activeStyle = ({ isActive }) =>
     isActive ? { color: "var(--color-primary)" } : {};
 
-function NavContent({ role, accountingOpen, reportsOpen, onLinkClick }) {
+function NavContent({ role, accountingOpen, reportsOpen, tasksOpen, onLinkClick }) {
+  const { isOn, communicationOn } = useModules();
   return (
       <>
         <NavLink to="/dashboard" end className={linkClass} style={activeStyle} onClick={onLinkClick}>
@@ -43,6 +47,9 @@ function NavContent({ role, accountingOpen, reportsOpen, onLinkClick }) {
               <NavLink to="/dashboard/users" className={linkClass} style={activeStyle} onClick={onLinkClick}>
                 <Users size={18} /> Users
               </NavLink>
+              <NavLink to="/dashboard/demo-requests" className={linkClass} style={activeStyle} onClick={onLinkClick}>
+                <CalendarCheck size={18} /> Demo Requests
+              </NavLink>
             </>
         )}
 
@@ -51,6 +58,7 @@ function NavContent({ role, accountingOpen, reportsOpen, onLinkClick }) {
         {["TENANT_ADMIN", "MANAGER", "VIEWER"].includes(role) && (
             <>
               {/* Associations */}
+              {isOn("associations") && (<>
               <NavLink to="/dashboard/associations" end className={linkClass} style={activeStyle} onClick={onLinkClick}>
                 <Building2 size={18} /> Associations
               </NavLink>
@@ -60,9 +68,10 @@ function NavContent({ role, accountingOpen, reportsOpen, onLinkClick }) {
               <NavLink to="/dashboard/associations/accounts" className={subLinkClass} style={activeStyle} onClick={onLinkClick}>
                 <CreditCard size={16} /> Ownership Accounts
               </NavLink>
+              </>)}
 
               {/* Accounting */}
-              <div>
+              {isOn("accounting") && (<div>
                 <NavLink to="/dashboard/accounting/overview" className={linkClass} style={activeStyle}>
                   <Wallet size={18} /> Accounting
                 </NavLink>
@@ -75,20 +84,41 @@ function NavContent({ role, accountingOpen, reportsOpen, onLinkClick }) {
                       <NavLink to="/dashboard/accounting/budgets"           className={subLinkClass} style={activeStyle} onClick={onLinkClick}>Budgets</NavLink>
                     </div>
                 )}
-              </div>
+              </div>)}
 
               {/* Communication */}
+              {communicationOn && (
               <NavLink to="/dashboard/communication" className={linkClass} style={activeStyle} onClick={onLinkClick}>
                 <Mail size={18} /> Communication
               </NavLink>
+              )}
 
               {/* Maintenance */}
+              {isOn("maintenance") && (
               <NavLink to="/dashboard/maintenance" className={linkClass} style={activeStyle} onClick={onLinkClick}>
                 <Building2 size={18} /> Maintenance
               </NavLink>
+              )}
+
+              {/* Tasks */}
+              {isOn("tasks") && (
+                <div>
+                  <NavLink to="/dashboard/tasks" end className={linkClass} style={activeStyle} onClick={onLinkClick}>
+                    <CheckSquare size={18} /> Tasks
+                  </NavLink>
+                  {tasksOpen && (
+                    <div className="mt-1 space-y-1">
+                      <NavLink to="/dashboard/tasks/add"           className={subLinkClass} style={activeStyle} onClick={onLinkClick}>Add Task</NavLink>
+                      <NavLink to="/dashboard/tasks/recurring/add" className={subLinkClass} style={activeStyle} onClick={onLinkClick}>Add Recurring Task</NavLink>
+                      <NavLink to="/dashboard/tasks/categories"    className={subLinkClass} style={activeStyle} onClick={onLinkClick}>Manage Categories</NavLink>
+                      <NavLink to="/dashboard/tasks/notifications" className={subLinkClass} style={activeStyle} onClick={onLinkClick}>Notification Settings</NavLink>
+                    </div>
+                  )}
+                </div>
+              )}
 
               {/* Reports — inside nav, above Settings/Help */}
-              <div>
+              {isOn("reports") && (<div>
                 <NavLink to="/dashboard/reports" className={linkClass} style={activeStyle}>
                   <FileText size={18} /> Reports
                 </NavLink>
@@ -104,20 +134,22 @@ function NavContent({ role, accountingOpen, reportsOpen, onLinkClick }) {
                       </NavLink>
                     </div>
                 )}
-              </div>
+              </div>)}
             </>
         )}
       </>
   );
 }
 
-const Sidebar = () => {
-  const role = localStorage.getItem("role");
+const Sidebar = ({ viewMode = false }) => {
+  // A platform admin viewing a tenant sees that tenant's menu (read-only).
+  const role = viewMode ? "VIEWER" : localStorage.getItem("role");
   const [mobileOpen, setMobileOpen] = useState(false);
   const location = useLocation();
 
   const accountingOpen = location.pathname.startsWith("/dashboard/accounting");
   const reportsOpen    = location.pathname.startsWith("/dashboard/reports");
+  const tasksOpen      = location.pathname.startsWith("/dashboard/tasks");
 
   return (
       <>
@@ -131,7 +163,7 @@ const Sidebar = () => {
               GSTechSystem
             </div>
             <nav className="p-4 space-y-1 overflow-y-auto max-h-[calc(100vh-8rem)]">
-              <NavContent role={role} accountingOpen={accountingOpen} reportsOpen={reportsOpen} onLinkClick={undefined} />
+              <NavContent role={role} accountingOpen={accountingOpen} reportsOpen={reportsOpen} tasksOpen={tasksOpen} onLinkClick={undefined} />
             </nav>
           </div>
 
@@ -169,7 +201,7 @@ const Sidebar = () => {
                     <button onClick={() => setMobileOpen(false)}><X size={20} /></button>
                   </div>
                   <nav className="p-4 space-y-1">
-                    <NavContent role={role} accountingOpen={accountingOpen} reportsOpen={reportsOpen} onLinkClick={() => setMobileOpen(false)} />
+                    <NavContent role={role} accountingOpen={accountingOpen} reportsOpen={reportsOpen} tasksOpen={tasksOpen} onLinkClick={() => setMobileOpen(false)} />
                   </nav>
                 </div>
                 <div className="p-4 border-t border-white/20 space-y-1">
@@ -187,4 +219,4 @@ const Sidebar = () => {
   );
 };
 
-export default Sidebar;
+export default Sidebar;

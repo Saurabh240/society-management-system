@@ -16,6 +16,7 @@ import OwnershipAccountEdit from "../ownership/pages/OwnershipAccountEdit";
 import UnitLedgerPage from "./pages/UnitLedgerPage";
 import CreateInvoicePage from "../associations/pages/CreateInvoicePage";
 import ReceivePaymentPage from "../associations/pages/ReceivePaymentPage";
+import UnitRecurringTransactionsPage from "./pages/UnitRecurringTransactionsPage";
 export const associationRoutes = (
   <>
     {/* Associations */}
@@ -67,6 +68,11 @@ export const associationRoutes = (
   path="associations/:associationId/units/:unitId/ledger"
   element={<UnitLedgerPage />}
 />
+{/* Recurring charges / payments / credits */}
+    <Route
+      path="associations/:associationId/units/:unitId/recurring"
+      element={<UnitRecurringTransactionsPage />}
+    />
 {/* Create Invoice */}
     <Route
       path="associations/:associationId/units/:unitId/invoice/create"

@@ -1,45 +1,35 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { getBillingInfo } from "@/modules/settings/api/settingsApi";
+import { getPlanStatus } from "@/platform/subscription/planApi";
+import { PLAN_LABEL, money } from "@/platform/subscription/plans";
 import Button from "@/components/ui/Button";
 
 const BillingTab = () => {
   const navigate = useNavigate();
   const [billing, setBilling] = useState(null);
+  const [status, setStatus]   = useState(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    getBillingInfo()
-      .then((data) => setBilling(data))
-      .catch(() => setBilling(null))
+    Promise.all([
+      getBillingInfo().catch(() => null),
+      getPlanStatus().then((r) => r.data?.data ?? r.data).catch(() => null),
+    ])
+      .then(([b, s]) => { setBilling(b); setStatus(s); })
       .finally(() => setLoading(false));
   }, []);
 
-  const resolvedPlanLabel = () => {
-    if (!billing) return "—";
-    if (billing.plan === "STANDARD") return "Standard";
-    if (billing.plan === "FREE")     return "Free Trial";
-    return billing.planName ?? "Free Trial";
-  };
-
-  const resolvedUnitLimit = () => {
-    if (!billing) return "—";
-    const limit = billing.unitLimit ?? 15;
-    if (billing.plan === "FREE" || billing.plan === "STANDARD" || limit <= 15) {
-      return "15 (first 15 free)";
-    }
-    return `${limit}`;
-  };
+  const plan = billing?.plan ?? "FREE";
+  const isPaid = plan !== "FREE";
 
   const rows = billing ? [
-    { label: "Current Plan",      value: resolvedPlanLabel() },
-    { label: "Plan Type",         value: billing.plan ?? "FREE" },
-    { label: "Unit Limit",        value: resolvedUnitLimit() },
-    { label: "Units Used",        value: billing.unitsUsed ?? 0 },
-    { label: "Next Billing Date", value: billing.nextBillingDate ?? "—" },
+    { label: "Current Plan",   value: billing.planName === "Demo" ? "Demo" : (PLAN_LABEL[plan] ?? plan) },
+    { label: "Unit Limit",     value: billing.unitLimit },
+    { label: "Units Used",     value: billing.unitsUsed ?? 0 },
+    ...(isPaid && status ? [{ label: "Monthly Charge", value: money(Math.round(status.monthlyChargeDollars * 100)) }] : []),
+    ...(isPaid ? [{ label: status?.onTrial ? "Free Trial Ends / First Charge" : "Next Billing Date", value: billing.nextBillingDate ?? "-" }] : []),
   ] : [];
-
-  const isStandard = billing?.plan === "STANDARD";
 
   return (
     <div>
@@ -70,10 +60,13 @@ const BillingTab = () => {
         </table>
       </div>
 
-      {!loading && (
-        <div className="flex justify-end">
+      {!loading && billing && (
+        <div className="flex justify-end gap-3">
+          <Button variant="outline" onClick={() => navigate("/book-demo")}>
+            Book a Demo
+          </Button>
           <Button variant="primary" onClick={() => navigate("/plan-selection")}>
-            {isStandard ? "Manage Plan" : "Upgrade Plan"}
+            {isPaid ? "Change plan / units" : "Upgrade or add units"}
           </Button>
         </div>
       )}

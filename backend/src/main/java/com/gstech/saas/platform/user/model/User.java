@@ -47,5 +47,28 @@ public class User extends BaseEntity {
     @Column(nullable = false)
     @Enumerated(EnumType.STRING)
     private UserStatus status;
+
+    // ── Platform staff (users that carry a platform role) ─────────────────────
+    @Column(name = "phone", length = 30)
+    private String phone;
+
+    @Column(name = "street_name", length = 150)
+    private String streetName;
+
+    @Column(name = "apt_suite", length = 50)
+    private String aptSuite;
+
+    @Column(name = "city", length = 100)
+    private String city;
+
+    @Column(name = "state", length = 50)
+    private String state;
+
+    @Column(name = "zip_code", length = 20)
+    private String zipCode;
+
+    /** platform_roles.id; null for tenant users and for the original platform admin (full access). */
+    @Column(name = "platform_role_id")
+    private Long platformRoleId;
 }
 

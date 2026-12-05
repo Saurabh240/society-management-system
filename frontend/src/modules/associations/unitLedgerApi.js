@@ -44,3 +44,13 @@ export const recordUnitPayment = async (unitId, invoiceIdOrData, maybeData) => {
 
 export const getCoaAccounts = () =>
     httpClient.get("/api/v1/accounting/coa");
+
+// ── Recurring transactions (charge / payment / credit) ───────────────────────
+export const getRecurringTransactions = (unitId) =>
+    httpClient.get(`/api/v1/units/${unitId}/recurring-transactions`);
+
+export const createRecurringTransaction = (unitId, data) =>
+    httpClient.post(`/api/v1/units/${unitId}/recurring-transactions`, data);
+
+export const endRecurringTransaction = (unitId, id) =>
+    httpClient.delete(`/api/v1/units/${unitId}/recurring-transactions/${id}`);

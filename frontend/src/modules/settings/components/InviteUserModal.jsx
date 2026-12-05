@@ -8,14 +8,15 @@ import { inviteUser } from "@/modules/settings/api/settingsApi";
 import { toast } from "react-toastify";
 
 const ROLE_OPTIONS = [
-  { label: "Admin", value: "Admin" },
-  { label: "Manager", value: "Manager" },
-  { label: "Viewer", value: "Viewer" },
+  { label: "Admin (full access)", value: "TENANT_ADMIN" },
+  { label: "Manager (read / write)", value: "MANAGER" },
+  { label: "Viewer (read only)", value: "VIEWER" },
 ];
 
 const InviteUserModal = ({ isOpen, onClose, onSuccess }) => {
   const [form, setForm] = useState({
-    name: "",
+    firstName: "",
+    lastName: "",
     email: "",
     role: "",
   });
@@ -32,7 +33,8 @@ const InviteUserModal = ({ isOpen, onClose, onSuccess }) => {
   const validate = () => {
     const newErrors = {};
 
-    if (!form.name.trim()) newErrors.name = "Name is required";
+    if (!form.firstName.trim()) newErrors.firstName = "First name is required";
+    if (!form.lastName.trim()) newErrors.lastName = "Last name is required";
     if (!form.email.trim()) {
       newErrors.email = "Email is required";
     } else if (!/^\S+@\S+\.\S+$/.test(form.email)) {
@@ -51,17 +53,23 @@ const InviteUserModal = ({ isOpen, onClose, onSuccess }) => {
     try {
       setLoading(true);
 
-      await inviteUser(form);
+      await inviteUser({
+        firstName: form.firstName.trim(),
+        lastName: form.lastName.trim(),
+        email: form.email.trim(),
+        role: form.role,
+      });
 
       toast.success("User invited successfully");
 
       onSuccess?.(); // refresh list
       onClose();
 
-      setForm({ name: "", email: "", role: "" });
+      setForm({ firstName: "", lastName: "", email: "", role: "" });
     } catch (err) {
       console.error(err);
-      toast.error("Failed to invite user");
+      const data = err.response?.data;
+      toast.error(data?.message || data?.error || (typeof data === "string" ? data : "") || "Failed to invite user");
     } finally {
       setLoading(false);
     }
@@ -73,15 +81,27 @@ const InviteUserModal = ({ isOpen, onClose, onSuccess }) => {
         <h2 className="text-lg font-semibold mb-6">Invite User</h2>
 
         {/* Name */}
-        <div className="mb-4">
-          <p className="text-sm font-medium mb-1">Name</p>
-          <Input
-            value={form.name}
-            onChange={(e) => handleChange("name", e.target.value)}
-          />
-          {errors.name && (
-            <p className="text-xs text-red-500 mt-1">{errors.name}</p>
-          )}
+        <div className="grid grid-cols-2 gap-3 mb-4">
+          <div>
+            <p className="text-sm font-medium mb-1">First name</p>
+            <Input
+              value={form.firstName}
+              onChange={(e) => handleChange("firstName", e.target.value)}
+            />
+            {errors.firstName && (
+              <p className="text-xs text-red-500 mt-1">{errors.firstName}</p>
+            )}
+          </div>
+          <div>
+            <p className="text-sm font-medium mb-1">Last name</p>
+            <Input
+              value={form.lastName}
+              onChange={(e) => handleChange("lastName", e.target.value)}
+            />
+            {errors.lastName && (
+              <p className="text-xs text-red-500 mt-1">{errors.lastName}</p>
+            )}
+          </div>
         </div>
 
         {/* Email */}
@@ -102,7 +122,7 @@ const InviteUserModal = ({ isOpen, onClose, onSuccess }) => {
           <Select
             options={ROLE_OPTIONS}
             value={form.role}
-            onChange={(val) => handleChange("role", val)}
+            onChange={(e) => handleChange("role", e.target.value)}
           />
           {errors.role && (
             <p className="text-xs text-red-500 mt-1">{errors.role}</p>
@@ -123,4 +143,4 @@ const InviteUserModal = ({ isOpen, onClose, onSuccess }) => {
   );
 };
 
-export default InviteUserModal;
+export default InviteUserModal;

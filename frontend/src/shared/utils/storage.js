@@ -10,4 +10,5 @@ export const clearStorage = () => {
   localStorage.removeItem("accessToken");
   localStorage.removeItem("role");
   localStorage.removeItem("planSelected");
+  try { sessionStorage.removeItem("viewTenant"); } catch { /* ignore */ }
 };

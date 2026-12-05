@@ -1,13 +1,9 @@
 import axios from "axios";
 import { getAccessToken, setToken, clearStorage } from "../shared/utils/storage";
+import { getViewTenant } from "../platform/admin/viewTenant";
 
-// dev  : VITE_API_BASE_URL (empty/unset = same origin, e.g. through a Vite proxy)
-// build: always the origin the app is served from - nginx (frontend/nginx.conf) proxies
-//        /api, /users, /platform and /subscription to the backend, so one build works on
-//        any domain (gsittech.com, a Tailscale name, localhost...).
-export const API_BASE_URL = import.meta.env.DEV
-  ? (import.meta.env.VITE_API_BASE_URL ?? "")
-  : window.location.origin;
+// Empty string = same origin (production behind nginx, which proxies the API).
+export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? "";
 
 const httpClient = axios.create({
   baseURL: API_BASE_URL,
@@ -18,8 +14,19 @@ const httpClient = axios.create({
 // Request Interceptor
 httpClient.interceptors.request.use((config) => {
   const token = getAccessToken();
-  if (token && !config.url.includes("/login") && !config.url.includes("/register")) {
+  if (token && !config.url.includes("/login") && !config.url.includes("/register") && !config.url.includes("/reset-password")) {
     config.headers.Authorization = `Bearer ${token}`;
+  }
+
+  // Platform admin looking at one tenant (read-only support view)
+  const view = localStorage.getItem("role") === "PLATFORM_ADMIN" ? getViewTenant() : null;
+  if (view && token) {
+    const method = (config.method || "get").toLowerCase();
+    if (!["get", "head", "options"].includes(method)) {
+      const message = "Read-only access: changes are not allowed while viewing a tenant.";
+      return Promise.reject(Object.assign(new Error(message), { response: { status: 403, data: { message } } }));
+    }
+    config.headers["X-View-Tenant-Id"] = String(view.id);
   }
   return config;
 });
@@ -40,8 +47,9 @@ httpClient.interceptors.response.use(
         originalRequest._retry = true;
 
         try {
+
           const res = await axios.post(
-              `${API_BASE_URL}/users/refresh`,
+              `${import.meta.env.VITE_API_BASE_URL ?? ""}/users/refresh`,
               {},
               { withCredentials: true }
           );
@@ -62,4 +70,4 @@ httpClient.interceptors.response.use(
     }
 );
 
-export default httpClient;
+export default httpClient;

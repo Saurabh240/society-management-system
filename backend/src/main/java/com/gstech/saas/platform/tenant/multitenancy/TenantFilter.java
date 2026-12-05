@@ -33,6 +33,13 @@ public class TenantFilter extends OncePerRequestFilter {
     ) throws IOException, ServletException {
 
         try {
+            // The read-only support view must never change anything.
+            if (resolver.viewTenant(request) != null && !TenantResolver.isReadOnly(request.getMethod())) {
+                response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+                response.setContentType("application/json");
+                response.getWriter().write("{\"message\":\"Read-only access: changes are not allowed while viewing a tenant.\"}");
+                return;
+            }
             Long tenantId = resolver.resolve(request);
             TenantContext.set(tenantId);
 

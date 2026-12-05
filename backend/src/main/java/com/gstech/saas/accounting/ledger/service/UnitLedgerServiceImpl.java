@@ -50,8 +50,11 @@ public class UnitLedgerServiceImpl implements UnitLedgerService {
         BigDecimal totalCharges = ledgerRepository.sumDebitByUnitBasisAndSourceType(
                 tenantId, unitId, AccountingBasis.ACCRUAL, LedgerSourceType.INVOICE_CHARGE);
 
+        // Credits lower the balance just like payments, so they count with them.
         BigDecimal totalPayments = ledgerRepository.sumCreditByUnitBasisAndSourceType(
-                tenantId, unitId, AccountingBasis.ACCRUAL, LedgerSourceType.PAYMENT_RECEIVED);
+                tenantId, unitId, AccountingBasis.ACCRUAL, LedgerSourceType.PAYMENT_RECEIVED)
+                .add(ledgerRepository.sumCreditByUnitBasisAndSourceType(
+                        tenantId, unitId, AccountingBasis.ACCRUAL, LedgerSourceType.CREDIT));
 
         return new UnitLedgerSummaryResponse(
                 unit.getBalance(),
@@ -104,7 +107,8 @@ public class UnitLedgerServiceImpl implements UnitLedgerService {
 
         List<Ledger> filtered = ledgerPage.stream()
                 .filter(l -> {
-                    boolean isPayment = l.getSourceType() == LedgerSourceType.PAYMENT_RECEIVED;
+                    boolean isPayment = l.getSourceType() == LedgerSourceType.PAYMENT_RECEIVED
+                            || l.getSourceType() == LedgerSourceType.CREDIT;
                     if (type == UnitLedgerTransactionType.CHARGE)
                         return !isPayment;
                     if (type == UnitLedgerTransactionType.PAYMENT)
@@ -135,7 +139,11 @@ public class UnitLedgerServiceImpl implements UnitLedgerService {
             amount = isDebit ? ledger.getDebit() : ledger.getCredit();
 
             // "PAYMENT" only for entries actually tagged as money received.
-            transactionType = ledger.getSourceType() == LedgerSourceType.PAYMENT_RECEIVED ? "PAYMENT" : "CHARGE";
+            transactionType = switch (ledger.getSourceType() == null ? LedgerSourceType.OTHER : ledger.getSourceType()) {
+                case PAYMENT_RECEIVED -> "PAYMENT";
+                case CREDIT           -> "CREDIT";
+                default               -> "CHARGE";
+            };
 
             runningBalance = isDebit ? runningBalance.add(amount) : runningBalance.subtract(amount);
 
@@ -152,4 +160,4 @@ public class UnitLedgerServiceImpl implements UnitLedgerService {
 
         return new PageImpl<>(responseList, pageable, ledgerPage.getTotalElements());
     }
-}
+}

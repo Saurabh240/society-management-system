@@ -22,8 +22,6 @@ import com.gstech.saas.platform.tenant.multitenancy.TenantFilter;
 
 import lombok.RequiredArgsConstructor;
 
-import static org.springframework.http.HttpMethod.OPTIONS;
-
 @RequiredArgsConstructor
 @Configuration
 @EnableMethodSecurity
@@ -32,10 +30,9 @@ public class SecurityConfig {
     private String jwtSecret;
 
     // Comma-separated list of browser origins allowed to call the API. The default
-    // covers the Vite dev server, CRA-style :3000, the nginx container on :80,
-    // the Tailscale host and production.
+    // covers the Vite dev server, CRA-style :3000, and the nginx container on :80.
     // Set app.cors.allowed-origins (or APP_CORS_ALLOWED_ORIGINS) in each environment.
-    @Value("${app.cors.allowed-origins:http://localhost:5173,http://localhost:3000,http://localhost,https://hoa-app.tailfc43ba.ts.net,https://gsittech.com}")
+    @Value("${app.cors.allowed-origins:http://localhost:5173,http://localhost:3000,http://localhost}")
     private List<String> allowedOrigins;
 
     private final TenantFilter tenantFilter;
@@ -51,13 +48,14 @@ public class SecurityConfig {
                         session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
                         // Public
-                        .requestMatchers(OPTIONS, "/**").permitAll()
                         .requestMatchers(
                                 "/users/register",
                                 "/users/login",
                                 "/users/refresh",
                                 "/users/reset-password",      // token-authenticated; caller has no JWT yet
-                                "/users/check-company",       // company name availability check
+                                "/users/check-company",       // NEW: company name availability check
+                                "/public/**",                 // book-a-demo form on the landing page
+                                "/stripe/webhook",            // Stripe -> us, verified by signature
                                 "/v3/api-docs/**",
                                 "/swagger-ui.html",
                                 "/swagger-ui/**",
@@ -88,10 +86,15 @@ public class SecurityConfig {
                         // Business API: every authenticated tenant user may read;
                         // only TENANT_ADMIN / MANAGER may create, change or delete.
                         .requestMatchers("/api/v1/help/**").authenticated()
+                        // every user manages their own notification preferences
+                        .requestMatchers("/api/v1/tasks/notification-settings").authenticated()
                         .requestMatchers(HttpMethod.GET, "/api/v1/**").authenticated()
                         .requestMatchers("/api/v1/**").hasAnyRole("TENANT_ADMIN", "MANAGER", "PLATFORM_ADMIN")
 
-                        // Anything else (e.g. /subscription) — any authenticated user
+                        // Changing a tenant's subscription is a platform-admin action
+                        .requestMatchers(HttpMethod.POST, "/subscription").hasRole("PLATFORM_ADMIN")
+
+                        // Anything else (e.g. GET /subscription) — any authenticated user
                         .anyRequest().authenticated())
                 .addFilterBefore(tenantFilter, UsernamePasswordAuthenticationFilter.class)
                 .addFilterAfter(jwtFilter, TenantFilter.class);
@@ -116,4 +119,4 @@ public class SecurityConfig {
     public PasswordEncoder passwordEncoder() {
         return new BCryptPasswordEncoder();
     }
-}
+}

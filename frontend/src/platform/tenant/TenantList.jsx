@@ -1,169 +1,153 @@
+import { useCallback, useEffect, useState } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import { Eye, Pencil, Plus } from "lucide-react";
+import { listTenants } from "../admin/platformApi";
+import { startViewing } from "../admin/viewTenant";
+import { Gate, usePlatformMe } from "../admin/PlatformContext";
+import { PButton, PModal, PageTitle, Pill, td, th } from "../admin/ui";
+import TenantModal from "../admin/TenantModal";
 
+function TrialCell({ row }) {
+  if (row.trialStatus === "TRIAL") return <Pill tone="gray">FREE</Pill>;
+  if (row.trialStatus === "PAID") return <span>Paid</span>;
+  if (row.trialStatus === "EXPIRED") return <Pill tone="red">EXPIRED</Pill>;
+  return <span className="text-neutral-500">Free plan</span>;
+}
 
-import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { fetchTenants } from "../tenant/tenantApi";
-
-import Card from "../../components/ui/Card";
-import Button from "../../components/ui/Button";
-
-export default function TenantList() {
-  const [tenants, setTenants] = useState([]);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState(null);
-
+function Content() {
   const navigate = useNavigate();
+  const [params, setParams] = useSearchParams();
+  const { can } = usePlatformMe();
+  const canEdit = can("tenants", "edit");
 
-  const loadTenants = async () => {
+  const [rows, setRows] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [modal, setModal] = useState(null);   // { tenant? }
+  const [created, setCreated] = useState(null);
+
+  const load = useCallback(async () => {
     setLoading(true);
-    setError(null);
-
+    setError("");
     try {
-      const data = await fetchTenants();
-      setTenants(data);
-    } catch (err) {
-      setError(err.message || "Failed to load tenants");
+      setRows(await listTenants());
+    } catch (e) {
+      setError(e.message);
     } finally {
       setLoading(false);
     }
-  };
-
-  useEffect(() => {
-    loadTenants();
   }, []);
 
+  useEffect(() => { load(); }, [load]);
+
+  // "+ Create Tenant" on the dashboard lands here with ?add=1
+  useEffect(() => {
+    if (params.get("add") === "1") {
+      if (canEdit) setModal({});
+      setParams({}, { replace: true });
+    }
+  }, [params, setParams, canEdit]);
+
+  const saved = (result, editing) => {
+    setModal(null);
+    if (!editing && result && result.emailSent === false) setCreated(result);
+    load();
+  };
+
   return (
-    <div className="p-6">
-      <Card className="w-full">
+    <div>
+      <PageTitle title="Tenants">
+        <PButton variant="outline" onClick={() => navigate("/dashboard/demo-requests")}>Demo Requests</PButton>
+        {canEdit && (
+          <PButton onClick={() => setModal({})}>
+            <Plus size={14} /> Add Tenant
+          </PButton>
+        )}
+      </PageTitle>
 
+      {error && <p className="text-sm text-red-600 mb-4">{error}</p>}
 
-        <Card.Header className="flex justify-between items-center">
-          <div>
-            <Card.Title>Tenants</Card.Title>
-            <Card.Description>
-              Manage all registered tenants
-            </Card.Description>
+      <div className="bg-white border border-neutral-200 rounded-sm overflow-x-auto">
+        <table className="w-full min-w-[760px]">
+          <thead className="bg-neutral-100 border-b border-neutral-200">
+            <tr>
+              <th className={th}>Tenant Name</th>
+              <th className={th}>Subdomain</th>
+              <th className={th}>Trial Status</th>
+              <th className={th}>Days Remaining</th>
+              <th className={th}>Status</th>
+              <th className={th}>Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {loading && (
+              <tr><td colSpan={6} className="px-4 py-8 text-center text-sm text-neutral-500">Loading tenants...</td></tr>
+            )}
+            {!loading && rows.length === 0 && (
+              <tr><td colSpan={6} className="px-4 py-8 text-center text-sm text-neutral-500">No tenants yet.</td></tr>
+            )}
+            {rows.map((r) => (
+              <tr key={r.id} className="border-b border-neutral-200 last:border-0">
+                <td className={td}>
+                  <button type="button" className="text-blue-700 hover:underline text-left"
+                          onClick={() => startViewing(navigate, r, rows)}>
+                    {r.name}
+                  </button>
+                </td>
+                <td className={td}>{r.subdomain}</td>
+                <td className={td}><TrialCell row={r} /></td>
+                <td className={td}>
+                  {r.trialStatus === "TRIAL" ? `${r.daysRemaining} day${r.daysRemaining === 1 ? "" : "s"}` : "—"}
+                </td>
+                <td className={td}>
+                  <Pill tone={r.status === "ACTIVE" ? "neutral" : "red"}>
+                    {r.status === "ACTIVE" ? "Active" : r.status === "SUSPENDED" ? "Suspended" : "Inactive"}
+                  </Pill>
+                </td>
+                <td className={td}>
+                  <div className="flex items-center gap-4 text-xs">
+                    <button type="button" className="inline-flex items-center gap-1.5 hover:underline"
+                            onClick={() => startViewing(navigate, r, rows)}>
+                      <Eye size={14} /> View
+                    </button>
+                    {canEdit && (
+                      <button type="button" className="inline-flex items-center gap-1.5 hover:underline"
+                              onClick={() => setModal({ tenant: r })}>
+                        <Pencil size={14} /> Edit
+                      </button>
+                    )}
+                  </div>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      {modal && <TenantModal tenant={modal.tenant} onClose={() => setModal(null)} onSaved={saved} />}
+
+      {created && (
+        <PModal title="Tenant created" onClose={() => setCreated(null)}
+                footer={<PButton onClick={() => setCreated(null)}>Done</PButton>}>
+          <p className="text-sm text-neutral-800">
+            {created.tenant.name} was created, but the invitation e-mail could not be sent. Give these sign-in details
+            to the tenant admin:
+          </p>
+          <div className="bg-neutral-100 border border-neutral-200 rounded-sm p-3 text-sm space-y-1 break-all">
+            <p><span className="text-neutral-500">Email:</span> {created.tenant.adminEmail}</p>
+            <p><span className="text-neutral-500">Temporary password:</span> {created.tempPassword}</p>
+            <p><span className="text-neutral-500">Set-password link:</span> {created.inviteLink}</p>
           </div>
-
-          <div className="flex gap-3">
-            <Button
-              variant="outline"
-              onClick={loadTenants}
-              loading={loading}
-            >
-              Refresh
-            </Button>
-
-        
-            <Button onClick={() => navigate("create")}>
-              + Add Tenant
-            </Button>
-          </div>
-        </Card.Header>
-
-        <Card.Content>
-
-        
-          {loading && (
-            <p className="text-gray-500 text-center py-6">
-              Loading tenants...
-            </p>
-          )}
-
-        
-          {error && (
-            <p className="text-red-600 text-center py-6">
-              {error}
-            </p>
-          )}
-
-      
-          {!loading && !error && tenants.length === 0 && (
-            <p className="text-gray-500 text-center py-6">
-              No tenants found.
-            </p>
-          )}
-
-
-          {!loading && !error && tenants.length > 0 && (
-            <div className="mt-4 overflow-x-auto">
-
-              <table className="w-full text-sm">
-
-          
-                <thead className="hidden md:table-header-group bg-gray-50">
-                  <tr>
-                    <th className="text-left px-4 py-3">Name</th>
-                    <th className="text-left px-4 py-3">Subdomain</th>
-                    <th className="text-center px-4 py-3">Status</th>
-                    <th className="text-center px-4 py-3">Actions</th>
-                  </tr>
-                </thead>
-
-                <tbody className="space-y-4 md:space-y-0">
-                  {tenants.map((tenant) => (
-                    <tr
-                      key={tenant.id}
-                      className="block md:table-row border md:border-t rounded-lg md:rounded-none p-4 md:p-0 bg-white hover:bg-gray-50 transition"
-                    >
-                      <td className="block md:table-cell px-4 py-2 font-semibold text-lg md:text-base">
-                        {tenant.name}
-                      </td>
-
-                      <td className="block md:table-cell px-4 py-2 text-gray-600">
-                        {tenant.subdomain}
-                      </td>
-
-                      <td className="block md:table-cell px-4 py-2 md:text-center">
-                        <span
-                          className={`px-3 py-1 text-xs rounded-full font-medium ${
-                            tenant.status === "INACTIVE"
-                              ? "bg-red-100 text-red-700"
-                              : "bg-green-100 text-green-700"
-                          }`}
-                        >
-                          {tenant.status || "ACTIVE"}
-                        </span>
-                      </td>
-
-                      <td className="block md:table-cell px-4 py-3">
-                        <div className="flex flex-col md:flex-row justify-center items-center gap-2">
-                         <Button
-                       size="sm"
-                     variant="outline"
-                     onClick={() =>
-                  navigate(`${tenant.id}`, {
-                  state: { tenant },
-                         })
-              }
-                     >
-                     View
-                  </Button>
-
-                          <Button
-  size="sm"
-  className="whitespace-nowrap"
-  onClick={() =>
-    navigate(`subscription/${tenant.id}`, {
-      state: { tenant },
-    })
-  }
->
-  Edit Subscription
-</Button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-
-              </table>
-            </div>
-          )}
-
-        </Card.Content>
-      </Card>
+        </PModal>
+      )}
     </div>
   );
 }
 
+export default function TenantList() {
+  return (
+    <Gate menu="tenants">
+      <Content />
+    </Gate>
+  );
+}

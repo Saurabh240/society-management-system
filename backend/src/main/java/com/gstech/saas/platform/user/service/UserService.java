@@ -152,7 +152,9 @@ public class UserService {
         if (req.state()         != null) tenant.setState(req.state());
         if (req.zipCode()       != null) tenant.setZipCode(req.zipCode());
         if (req.phone()         != null) tenant.setPhone(req.phone());
-        if (req.companyEmail()  != null) tenant.setEmail(req.companyEmail());
+        // company email defaults to the registering user's email
+        tenant.setEmail(req.companyEmail() != null && !req.companyEmail().isBlank()
+                ? req.companyEmail() : req.email());
         if (req.accountUrl()    != null) tenant.setAccountUrl(req.accountUrl());
 
         // STEP 1 — commit tenant in its own transaction so seeder can see it
@@ -167,6 +169,8 @@ public class UserService {
         subscription.setPlanName("Free Trial");
         subscription.setPlan(SubscriptionPlan.FREE);
         subscription.setPlanSelected(false);
+        subscription.setDisabledModules(com.gstech.saas.platform.subscription.model.ModuleKeys
+                .defaultsFor(SubscriptionPlan.FREE));
         subscriptionRepository.save(subscription);
 
         // STEP 3 — seed default data in its own transaction (REQUIRES_NEW)
@@ -207,6 +211,21 @@ public class UserService {
 
         if (user.getStatus() == UserStatus.INACTIVE) {
             throw new ResponseStatusException(HttpStatusCode.valueOf(403), "User is inactive");
+        }
+
+        if (user.getRole() != Role.PLATFORM_ADMIN) {
+            Tenant loginTenant = tenantRepository.findById(tenantId).orElse(null);
+            if (loginTenant != null) {
+                if (loginTenant.isDemo() && loginTenant.getDemoExpiresAt() != null
+                        && loginTenant.getDemoExpiresAt().isBefore(Instant.now())) {
+                    throw new ResponseStatusException(HttpStatusCode.valueOf(403),
+                            "This demo account has ended. Please contact us to continue.");
+                }
+                if (loginTenant.getStatus() != TenantStatus.ACTIVE) {
+                    throw new ResponseStatusException(HttpStatusCode.valueOf(403),
+                            "This account is disabled. Please contact support.");
+                }
+            }
         }
 
         if (Boolean.TRUE.equals(user.getTemporaryPassword())) {
@@ -307,7 +326,8 @@ public class UserService {
         Long tenantId = TenantContext.get();
         if (tenantId == null) throw new RuntimeException("Tenant not resolved");
         if (repo.existsByEmailAndTenantId(req.email(), tenantId))
-            throw new RuntimeException("User already exists");
+            throw new ResponseStatusException(HttpStatusCode.valueOf(409),
+                    "A user with this email already exists.");
         if (req.role() == null || req.role() == Role.PLATFORM_ADMIN)
             throw new ResponseStatusException(HttpStatusCode.valueOf(400),
                     "Role must be TENANT_ADMIN, MANAGER or VIEWER");
@@ -337,10 +357,19 @@ public class UserService {
         resetToken.setUsed(false);
         passwordResetTokenRepository.save(resetToken);
 
-        String resetLink = frontendBaseUrl + "/reset-password?token=" + rawToken;
-        mailService.sendInviteEmail(saved.getEmail(),
-                saved.getFirstName() + " " + saved.getLastName(),
-                tempPassword, resetLink);
+        String base = frontendBaseUrl.endsWith("/")
+                ? frontendBaseUrl.substring(0, frontendBaseUrl.length() - 1) : frontendBaseUrl;
+        String resetLink = base + "/reset-password?token=" + rawToken;
+        try {
+            mailService.sendInviteEmail(saved.getEmail(),
+                    saved.getFirstName() + " " + saved.getLastName(),
+                    tempPassword, resetLink);
+        } catch (Exception e) {
+            log.error("Invite email failed for {}: {}", saved.getEmail(), e.getMessage());
+            // roll back so the user can simply be invited again once email works
+            throw new ResponseStatusException(HttpStatusCode.valueOf(502),
+                    "The invitation email could not be sent. Please check the email settings and try again.");
+        }
 
         return toResponse(saved);
     }
@@ -350,9 +379,11 @@ public class UserService {
         String hash = sha256Hex(request.token());
         PasswordResetToken token = passwordResetTokenRepository
                 .findByTokenHashAndUsedFalse(hash)
-                .orElseThrow(() -> new RuntimeException("Invalid token"));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatusCode.valueOf(400),
+                        "This link is invalid or has already been used."));
         if (token.getExpiresAt().isBefore(Instant.now()))
-            throw new RuntimeException("Token expired");
+            throw new ResponseStatusException(HttpStatusCode.valueOf(400),
+                    "This link has expired. Ask your administrator to invite you again.");
 
         User user = repo.findById(token.getUserId())
                 .orElseThrow(() -> new RuntimeException("User not found"));
@@ -418,10 +449,21 @@ public class UserService {
     }
 
     private String generateTempPassword() {
-        String chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
-        StringBuilder password = new StringBuilder();
+        // The login form requires an upper case letter, a lower case letter and a digit,
+        // so a temporary password has to contain all three.
+        String upper = "ABCDEFGHJKLMNPQRSTUVWXYZ";
+        String lower = "abcdefghijkmnopqrstuvwxyz";
+        String digits = "23456789";
+        String all = upper + lower + digits;
         SecureRandom random = new SecureRandom();
-        for (int i = 0; i < 8; i++) password.append(chars.charAt(random.nextInt(chars.length())));
+        List<Character> chars = new java.util.ArrayList<>();
+        chars.add(upper.charAt(random.nextInt(upper.length())));
+        chars.add(lower.charAt(random.nextInt(lower.length())));
+        chars.add(digits.charAt(random.nextInt(digits.length())));
+        for (int i = 0; i < 7; i++) chars.add(all.charAt(random.nextInt(all.length())));
+        java.util.Collections.shuffle(chars, random);
+        StringBuilder password = new StringBuilder();
+        for (char c : chars) password.append(c);
         return password.toString();
     }
-}
+}

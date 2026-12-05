@@ -48,4 +48,11 @@ public class Tenant {
 
     @Column
     private String accountUrl;
-}
+
+    /** Demo account created by the platform admin for a prospect. */
+    @Column(name = "is_demo", nullable = false)
+    private boolean demo = false;
+
+    @Column(name = "demo_expires_at")
+    private java.time.Instant demoExpiresAt;
+}

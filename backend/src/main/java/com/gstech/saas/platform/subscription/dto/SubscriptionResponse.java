@@ -5,6 +5,7 @@ import com.gstech.saas.platform.subscription.model.SubscriptionStatus;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.List;
 
 public record SubscriptionResponse(
         Long id,
@@ -16,5 +17,6 @@ public record SubscriptionResponse(
         int unitsUsed,
         SubscriptionPlan plan,
         boolean planSelected,
-        LocalDateTime planSelectedAt
+        LocalDateTime planSelectedAt,
+        List<String> disabledModules
 ) {}

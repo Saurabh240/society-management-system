@@ -1,5 +1,6 @@
 package com.gstech.saas.accounting.overview.controller;
 
+import com.gstech.saas.accounting.ledger.dto.AccountingBasis;
 import com.gstech.saas.accounting.overview.dto.AccountingOverviewResponse;
 import com.gstech.saas.accounting.overview.service.AccountingOverviewService;
 import com.gstech.saas.platform.common.ApiResponse;
@@ -23,7 +24,8 @@ public class AccountingOverviewController {
     public ResponseEntity<ApiResponse<AccountingOverviewResponse>> getOverview(
             @RequestParam(required = false) Long associationId,
             @RequestParam(required = false) LocalDate from,
-            @RequestParam(required = false) LocalDate to) {
+            @RequestParam(required = false) LocalDate to,
+            @RequestParam(required = false) AccountingBasis basis) {
 
         Long tenantId = TenantContext.get();
 
@@ -32,9 +34,10 @@ public class AccountingOverviewController {
                         tenantId,
                         associationId,
                         from,
-                        to
+                        to,
+                        basis
                 );
 
         return ResponseEntity.ok(ApiResponse.success(response));
     }
-}
+}

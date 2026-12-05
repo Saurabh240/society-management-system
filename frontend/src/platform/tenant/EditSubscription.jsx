@@ -6,6 +6,7 @@ import { fetchSubscription, updateSubscription } from "./tenantApi";
 import Card from "../../components/ui/Card";
 import Button from "../../components/ui/Button";
 import Loader from "../../shared/components/Loader";
+import { MODULES, PLAN_DEFAULT_DISABLED } from "../subscription/useModules";
 
 export default function EditSubscription() {
   const { tenantId } = useParams();
@@ -18,6 +19,8 @@ export default function EditSubscription() {
   const [unitLimit, setUnitLimit] = useState("");
   const [status, setStatus] = useState("ACTIVE");
   const [currentUsage, setCurrentUsage] = useState(0);
+  const [plan, setPlan] = useState("FREE");
+  const [disabled, setDisabled] = useState([]);
 
   const [loadingSubscription, setLoadingSubscription] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -31,10 +34,12 @@ export default function EditSubscription() {
         if (data) {
           setUnitLimit(data.unitLimit ?? "");
           setStatus(data.status ?? "ACTIVE");
-          setCurrentUsage(data.currentUsage ?? 0);
+          setCurrentUsage(data.unitsUsed ?? 0);
+          setPlan(data.plan ?? "FREE");
+          setDisabled(Array.isArray(data.disabledModules) ? data.disabledModules : []);
         }
       } catch {
-        // No subscription yet — form stays with empty defaults
+        toast.error("Could not load this tenant's subscription");
       } finally {
         setLoadingSubscription(false);
       }
@@ -45,10 +50,19 @@ export default function EditSubscription() {
   const usagePercent =
     unitLimit > 0 ? Math.min((currentUsage / unitLimit) * 100, 100) : 0;
 
+  // Choosing another plan loads that plan's module defaults; the admin can then tweak them.
+  const changePlan = (value) => {
+    setPlan(value);
+    setDisabled(PLAN_DEFAULT_DISABLED[value] ?? []);
+  };
+
+  const toggleModule = (key) =>
+    setDisabled((d) => (d.includes(key) ? d.filter((k) => k !== key) : [...d, key]));
+
   const handleSave = async () => {
     setSaving(true);
     try {
-      await updateSubscription(tenantId, unitLimit, status);
+      await updateSubscription(tenantId, unitLimit, status, plan, disabled.join(","));
       toast.success("Subscription updated successfully");
       setTimeout(() => navigate(-1), 1200);
     } catch (err) {
@@ -112,6 +126,24 @@ export default function EditSubscription() {
             </p>
           ) : (
             <>
+              {/* Plan */}
+              <div className="mb-5">
+                <label className="block text-sm font-medium text-gray-700 mb-1">Plan</label>
+                <select
+                  value={plan}
+                  onChange={(e) => changePlan(e.target.value)}
+                  className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-gray-800"
+                >
+                  <option value="FREE">Free (15 units)</option>
+                  <option value="BASIC">Basic</option>
+                  <option value="STANDARD">Standard</option>
+                  <option value="PREMIUM">Premium</option>
+                </select>
+                <p className="text-xs text-gray-500 mt-1">
+                  Changing the plan here does not charge the customer; use it for manual or comped accounts.
+                </p>
+              </div>
+
               {/* Unit Limit */}
               <div className="mb-5">
                 <label className="block text-sm font-medium text-gray-700 mb-1">
@@ -143,6 +175,25 @@ export default function EditSubscription() {
                   <option value="SUSPENDED">Suspended</option>
                 </select>
               </div>
+
+              {/* Modules */}
+              <div className="mt-6">
+                <h3 className="text-sm font-semibold text-gray-700 mb-1">Modules available to this tenant</h3>
+                <p className="text-xs text-gray-500 mb-3">Untick a module to hide it from the tenant's menu and block its API.</p>
+                <div className="space-y-2">
+                  {MODULES.map((m) => (
+                    <label key={m.key} className="flex items-center gap-2 text-sm text-gray-700 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={!disabled.includes(m.key)}
+                        onChange={() => toggleModule(m.key)}
+                        className="h-4 w-4"
+                      />
+                      {m.label}
+                    </label>
+                  ))}
+                </div>
+              </div>
             </>
           )}
         </Card.Content>
@@ -169,4 +220,4 @@ export default function EditSubscription() {
 
     </div>
   );
-}
+}

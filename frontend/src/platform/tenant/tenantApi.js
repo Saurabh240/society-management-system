@@ -43,10 +43,10 @@ export const fetchSubscription = async (tenantId) => {
 };
 
 // ─── POST /subscription?tenantId&unitLimit&status 
-export const updateSubscription = async (tenantId, unitLimit, status) => {
+export const updateSubscription = async (tenantId, unitLimit, status, plan, disabledModules) => {
   try {
     const response = await httpClient.post("/subscription", null, {
-      params: { tenantId, unitLimit, status },
+      params: { tenantId, unitLimit, status, plan, disabledModules },
     });
     return response.data;
   } catch (error) {

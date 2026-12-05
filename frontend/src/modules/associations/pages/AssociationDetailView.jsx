@@ -2,8 +2,9 @@
 
 import { useState, useEffect } from "react";
 import { useParams, useNavigate, useLocation } from "react-router-dom";
-import { ChevronLeft } from "lucide-react";
-import { getAssociationById } from "../associationApi";
+import { getAssociationById, getAssociations } from "../associationApi";
+import DetailNav from "@/shared/components/DetailNav";
+import useSiblingNav from "@/shared/hooks/useSiblingNav";
 
 import AssociationOverview from "../components/AssociationOverview";
 import AssociationUnits from "../components/AssociationUnits";
@@ -15,6 +16,12 @@ export default function AssociationDetailView() {
   const { id } = useParams();
   const navigate = useNavigate();
   const location = useLocation();
+
+  const pager = useSiblingNav({
+    fetchList: getAssociations,
+    currentId: id,
+    pathFor: (aid) => `/dashboard/associations/${aid}`,
+  });
 
   const [association, setAssociation] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -64,16 +71,11 @@ setAssociation({
   return (
     <div className="p-6 max-w-6xl mx-auto text-gray-800">
 
-      {/* Back Button */}
-      <button
-        onClick={() => navigate("/dashboard/associations")}
-        className="flex items-center text-gray-600 hover:text-blue-600 mb-4 transition-colors"
-      >
-        <ChevronLeft size={18} />
-        <span className="text-sm font-medium ml-1">
-          Back to Associations
-        </span>
-      </button>
+      <DetailNav
+        listLabel="Associations"
+        onList={() => navigate("/dashboard/associations")}
+        pager={pager}
+      />
 
       {/* Title */}
       <h1 className="text-3xl font-bold mb-8">

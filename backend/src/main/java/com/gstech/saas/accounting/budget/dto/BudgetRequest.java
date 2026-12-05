@@ -27,4 +27,4 @@ public record BudgetRequest(
 
         @Valid
         List<BudgetLineItemRequest> lineItems
-) {}
+) {}

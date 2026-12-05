@@ -1,10 +1,12 @@
 import { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import { getBillById, getBillAttachments, downloadBillAttachment } from "../api/accountingApi";
+import { getBillById, getBillAttachments, downloadBillAttachment, getBills } from "../api/accountingApi";
+import DetailNav from "@/shared/components/DetailNav";
+import useSiblingNav from "@/shared/hooks/useSiblingNav";
 import dayjs from "dayjs";
 import Card from "@/components/ui/Card";
 import Button from "@/components/ui/Button";
-import { ArrowLeft, FileText, Download, Pencil } from "lucide-react";
+import { FileText, Download, Pencil } from "lucide-react";
 import { toast } from "react-toastify";
 
 export default function ViewBillPage() {
@@ -13,6 +15,11 @@ export default function ViewBillPage() {
   const [attachments, setAttachments] = useState([]);
   const [downloadingId, setDownloadingId] = useState(null);
   const navigate = useNavigate();
+  const pager = useSiblingNav({
+    fetchList: () => getBills({ page: 0, size: 500 }),
+    currentId: id,
+    pathFor: (bid) => `/dashboard/accounting/bills/view/${bid}`,
+  });
 
   useEffect(() => {
     const fetchBill = async () => {
@@ -96,13 +103,11 @@ export default function ViewBillPage() {
 
   return (
     <div className="p-6 max-w-5xl mx-auto">
-      <div 
-        className="flex items-center gap-2 text-sm text-blue-900 cursor-pointer mb-4 hover:underline font-semibold"
-        onClick={() => navigate(-1)}
-      >
-        <ArrowLeft size={16} />
-        <span>Back to Bills</span>
-      </div>
+      <DetailNav
+        listLabel="Bills"
+        onList={() => navigate("/dashboard/accounting/bills")}
+        pager={pager}
+      />
       <Card className="p-6 space-y-6">
         <div className="flex justify-between items-center border-b pb-4">
           <h2 className="text-xl font-bold">Bill Details</h2>

@@ -86,6 +86,20 @@ public interface BillRepository extends JpaRepository<Bill, Long>,
     """)
     int markOverdue(@Param("today") LocalDate today);
 
+    /** Money the association still owes vendors: total minus paid, for every open bill. */
+    @Query("""
+        SELECT COALESCE(SUM(b.totalAmount - b.amountPaid), 0)
+        FROM Bill b
+        WHERE b.tenantId = :tenantId
+          AND (:associationId IS NULL OR b.associationId = :associationId)
+          AND b.status IN (com.gstech.saas.accounting.bills.model.BillStatus.UNPAID,
+                           com.gstech.saas.accounting.bills.model.BillStatus.PARTIALLY_PAID,
+                           com.gstech.saas.accounting.bills.model.BillStatus.OVERDUE)
+    """)
+    java.math.BigDecimal sumOutstandingPayables(
+            @Param("tenantId")      Long tenantId,
+            @Param("associationId") Long associationId);
+
     @Query("""
         SELECT NEW com.gstech.saas.accounting.bills.dto.BillSummaryResponse(
             COUNT(b),
@@ -140,4 +154,4 @@ public interface BillRepository extends JpaRepository<Bill, Long>,
             @Param("associationId") Long associationId,
             @Param("from") LocalDate from,
             @Param("to") LocalDate to);
-}
+}

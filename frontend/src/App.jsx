@@ -3,14 +3,12 @@ import { ToastContainer } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import LoginPage from "./platform/auth/LoginPage";
 import SignUpPage from "./platform/auth/SignUpPage";
+import ResetPasswordPage from "./platform/auth/ResetPasswordPage";
 import ProtectedRoute from "./platform/routing/ProtectedRoute";
-import Dashboard from "./platform/dashboard/Dashboard";
+import DashboardRoot from "./platform/dashboard/DashboardRoot";
 import DashboardHome from "./platform/dashboard/DashboardHome";
 import TenantList from "./platform/tenant/TenantList";
-import TenantForm from "./platform/tenant/TenantForm";
-import TenantDetails from "./platform/tenant/TenantDetails";
-import EditSubscription from "./platform/tenant/EditSubscription";
-import UserManagementPage from "./platform/user/UserManagementPage";
+import SubscriptionList from "./platform/tenant/SubscriptionList";
 import { associationRoutes } from "./modules/associations/routes";
 import { ownershipRoutes } from "./modules/ownership/routes";
 import { communicationRoutes } from "./modules/communication/routes";
@@ -19,7 +17,11 @@ import { settingsRoutes } from "./modules/settings/routes";
 import { maintenanceRoutes } from "./modules/maintenance/routes";
 import { helpRoutes } from "./modules/help/routes";
 import LandingPage from "./platform/landing/LandingPage";
+import LegalPage from "./platform/legal/LegalPage";
+import BookDemoPage from "./platform/demo/BookDemoPage";
+import DemoRequestsPage from "./platform/demo/DemoRequestsPage";
 import PlanSelectionPage from "./platform/subscription/PlanSelectionPage";
+import { taskRoutes } from "./modules/tasks/routes";
 import { financialReportRoutes } from "./modules/reports/routes";
 
 export default function App() {
@@ -32,6 +34,9 @@ export default function App() {
         <Route path="/" element={<LandingPage />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/signup" element={<SignUpPage />} />
+        <Route path="/book-demo" element={<BookDemoPage />} />
+        <Route path="/reset-password" element={<ResetPasswordPage />} />
+        <Route path="/legal/:page" element={<LegalPage />} />
         <Route
           path="/plan-selection"
           element={
@@ -45,7 +50,7 @@ export default function App() {
           path="/dashboard"
           element={
             <ProtectedRoute>
-              <Dashboard />
+              <DashboardRoot />
             </ProtectedRoute>
           }
         >
@@ -60,33 +65,21 @@ export default function App() {
               </ProtectedRoute>
             }
           />
+          {/* Subscriptions — platform admin only (add/edit tenant and users are popups / Settings) */}
           <Route
-            path="tenants/create"
+            path="subscriptions"
             element={
               <ProtectedRoute allowedRoles={["PLATFORM_ADMIN"]}>
-                <TenantForm />
+                <SubscriptionList />
               </ProtectedRoute>
             }
-          />
-          <Route
-            path="tenants/:id"
-            element={
-              <ProtectedRoute allowedRoles={["PLATFORM_ADMIN"]}>
-                <TenantDetails />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="tenants/subscription/:tenantId"
-            element={<EditSubscription />}
           />
 
-          {/* User management — platform admin only */}
           <Route
-            path="users"
+            path="demo-requests"
             element={
               <ProtectedRoute allowedRoles={["PLATFORM_ADMIN"]}>
-                <UserManagementPage />
+                <DemoRequestsPage />
               </ProtectedRoute>
             }
           />
@@ -111,6 +104,8 @@ export default function App() {
           {settingsRoutes}
             {/* Help */}
             {helpRoutes}
+            {/* Tasks */}
+            {taskRoutes}
             {/* Reports */}
             {financialReportRoutes}
 
@@ -119,4 +114,4 @@ export default function App() {
       </Routes>
     </>
   );
-}
+}

@@ -59,7 +59,7 @@ public class UserController {
 
     @PostMapping("/invite")
     public ResponseEntity<UserResponse> invite(
-            @RequestBody InviteUserRequest req) {
+            @Valid @RequestBody InviteUserRequest req) {
 
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(service.invite(req));
@@ -110,4 +110,4 @@ public class UserController {
         return ResponseEntity.ok(service.getRoles());
     }
 
-}
+}

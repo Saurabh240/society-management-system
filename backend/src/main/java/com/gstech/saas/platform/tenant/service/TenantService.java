@@ -7,7 +7,9 @@ import com.gstech.saas.platform.tenant.model.TenantResponse;
 import com.gstech.saas.platform.tenant.model.Tenant;
 import com.gstech.saas.platform.tenant.model.UpdateTenantRequest;
 import com.gstech.saas.platform.tenant.repository.TenantRepository;
+import com.gstech.saas.platform.security.Role;
 import com.gstech.saas.platform.user.dto.RegisterRequest;
+import com.gstech.saas.platform.user.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -23,6 +25,7 @@ public class TenantService {
     private final TenantRepository tenantRepository;
     private final AuditService     auditService;
     private final DataSeeder       dataSeeder;
+    private final UserRepository   userRepository;
 
     @Transactional
     public TenantResponse createTenant(CreateTenantRequest request) {
@@ -86,7 +89,19 @@ public class TenantService {
     public TenantResponse get(Long id) {
         Tenant tenant = tenantRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Tenant not found"));
-        return mapToResponse(tenant);
+        TenantResponse r = mapToResponse(tenant);
+        // Companies registered before the company e-mail was collected have none stored:
+        // show the account owner's login e-mail instead of an empty field.
+        if (r.email() == null || r.email().isBlank()) {
+            String fallback = userRepository
+                    .findFirstByTenantIdAndRoleOrderByIdAsc(id, Role.TENANT_ADMIN)
+                    .map(u -> u.getEmail()).orElse(null);
+            if (fallback != null) {
+                r = new TenantResponse(r.id(), r.name(), r.subdomain(), r.status(), r.streetAddress(),
+                        r.city(), r.state(), r.zipCode(), r.phone(), fallback, r.accountOwner(), r.accountUrl());
+            }
+        }
+        return r;
     }
 
     /**
@@ -153,4 +168,4 @@ public class TenantService {
                 tenant.getAccountUrl()
         );
     }
-}
+}

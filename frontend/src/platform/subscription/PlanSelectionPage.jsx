@@ -1,144 +1,203 @@
-import { useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { CheckCircle, XCircle, Zap, Building2 } from "lucide-react";
+import { useEffect, useState } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import { CheckCircle } from "lucide-react";
 import { toast } from "react-toastify";
-import { selectPlan } from "./planApi";
+import { selectPlan, getPricing, getPlanStatus, startCheckout, confirmCheckout } from "./planApi";
+import { PLAN_FEATURES, PLAN_LABEL, DEFAULT_PRICES, TRIAL_DAYS, money } from "./plans";
 
-const PLANS = [
-  {
-    key:         "FREE",
-    title:       "Free Trial",
-    subtitle:    "Test data only",
-    icon:        <Zap size={28} className="text-amber-500" />,
-    color:       "border-gray-200",
-    badgeColor:  "bg-amber-50 text-amber-700",
-    badge:       "No Credit Card",
-    recommended: false,
-    price:       "Free",
-    priceNote:   "15 units included",
-    features: [
-      { ok: true,  text: "15 units included"         },
-      { ok: true,  text: "All features available"    },
-      { ok: true,  text: "No credit card required"   },
-      { ok: false, text: "Real data disabled"        },
-      { ok: false, text: "For testing purposes only" },
-    ],
-    btnLabel: "Select Free Trial",
-    btnClass: "bg-gray-800 hover:bg-gray-700 text-white",
-  },
-  {
-    key:         "STANDARD",
-    title:       "Standard",
-    subtitle:    "Live data — production ready",
-    icon:        <Building2 size={28} className="text-[var(--color-primary)]" />,
-    color:       "border-[var(--color-primary)] ring-2 ring-[var(--color-primary)]",
-    badgeColor:  "bg-blue-50 text-blue-700",
-    badge:       "Recommended",
-    recommended: true,
-    price:       "Free",
-    priceNote:   "First 15 units • $1/unit after",
-    features: [
-      { ok: true, text: "15 units FREE"             },
-      { ok: true, text: "$1/unit/month after 15"    },
-      { ok: true, text: "All features available"    },
-      { ok: true, text: "Real production data"      },
-      { ok: true, text: "Cancel anytime"            },
-    ],
-    btnLabel: "Select Standard",
-    btnClass: "bg-[var(--color-primary)] hover:opacity-90 text-white",
-  },
-];
+const PAID = ["BASIC", "STANDARD", "PREMIUM"];
 
 export default function PlanSelectionPage() {
-  const navigate  = useNavigate();
-  const [loading, setLoading] = useState(null); // null | "FREE" | "STANDARD"
+  const navigate = useNavigate();
+  const [params] = useSearchParams();
 
-  const handleSelect = async (planKey) => {
-    try {
-      setLoading(planKey);
-      await selectPlan(planKey);
-      localStorage.setItem("planSelected", "true");
+  const [pricing, setPricing] = useState(null);
+  const [status, setStatus]   = useState(null);
+  const [units, setUnits]     = useState({ BASIC: 20, STANDARD: 20, PREMIUM: 20 });
+  const [busy, setBusy]       = useState(null);
 
-      if (planKey === "STANDARD") {
-        toast.success("Standard plan activated! Payment setup coming soon.");
-      } else {
-        toast.success("Free trial activated! You have 15 units to explore.");
+  const prices = {
+    BASIC:    pricing?.basicUnitCents    ?? DEFAULT_PRICES.BASIC,
+    STANDARD: pricing?.standardUnitCents ?? DEFAULT_PRICES.STANDARD,
+    PREMIUM:  pricing?.premiumUnitCents  ?? DEFAULT_PRICES.PREMIUM,
+  };
+  const trialDays   = pricing?.trialDays ?? TRIAL_DAYS;
+  const paymentsOn  = pricing?.paymentsEnabled !== false;
+
+  useEffect(() => {
+    getPricing().then((r) => setPricing(r.data?.data ?? r.data)).catch(() => {});
+    getPlanStatus().then((r) => {
+      const s = r.data?.data ?? r.data;
+      setStatus(s);
+      if (s?.plan && s.plan !== "FREE" && s.unitLimit) {
+        setUnits((u) => ({ ...u, [s.plan]: s.unitLimit }));
       }
+    }).catch(() => {});
+  }, []);
+
+  // Back from Stripe
+  useEffect(() => {
+    const result = params.get("checkout");
+    if (result === "cancelled") {
+      toast.info("Checkout cancelled. No charge was made.");
+    } else if (result === "success" && params.get("session_id")) {
+      setBusy("confirm");
+      confirmCheckout(params.get("session_id"))
+        .then(() => {
+          localStorage.setItem("planSelected", "true");
+          toast.success("Your plan is active. Welcome aboard!");
+          navigate("/dashboard", { replace: true });
+        })
+        .catch((e) => toast.error(e.response?.data?.message || e.response?.data?.error || "We could not confirm the payment yet. Please refresh in a moment."))
+        .finally(() => setBusy(null));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const chooseFree = async () => {
+    try {
+      setBusy("FREE");
+      await selectPlan("FREE");
+      localStorage.setItem("planSelected", "true");
+      toast.success("Free plan activated - 15 units included.");
       navigate("/dashboard", { replace: true });
-    } catch {
-      toast.error("Failed to select plan. Please try again.");
+    } catch (e) {
+      toast.error(e.response?.data?.message || e.response?.data?.error || "Failed to select plan. Please try again.");
     } finally {
-      setLoading(null);
+      setBusy(null);
     }
   };
 
-  return (
-    <div className="min-h-screen bg-gray-50 flex flex-col items-center justify-center p-6">
+  const choosePaid = async (plan) => {
+    const n = parseInt(units[plan], 10);
+    if (!n || n < 1) { toast.error("Enter how many units you need."); return; }
+    try {
+      setBusy(plan);
+      const res = await startCheckout(plan, n);
+      const out = res.data?.data ?? res.data;
+      if (out?.url) {
+        window.location.href = out.url;
+        return;
+      }
+      toast.success("Units updated.");
+      navigate("/dashboard/settings", { replace: true });
+    } catch (e) {
+      toast.error(e.response?.data?.message || e.response?.data?.error || "Could not start checkout.");
+    } finally {
+      setBusy(null);
+    }
+  };
 
-      {/* Header */}
-      <div className="text-center mb-10 max-w-xl">
+  const currentPlan = status?.planSelected ? status.plan : null;
+
+  return (
+    <div className="min-h-screen bg-gray-50 flex flex-col items-center p-6 py-12">
+      <div className="text-center mb-10 max-w-2xl">
         <h1 className="text-3xl font-bold text-gray-900 mb-2">Choose Your Plan</h1>
         <p className="text-gray-500">
-          Pick the plan that fits your needs. You can upgrade or change your plan anytime from Settings.
+          Start free for {trialDays} days on any paid plan, then pay per unit. Cancel anytime during your trial with zero obligation.
         </p>
+        {!paymentsOn && (
+          <p className="mt-3 text-sm text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+            Online payment is not set up yet - paid plans are temporarily unavailable.
+          </p>
+        )}
       </div>
 
-      {/* Plan cards */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6 w-full max-w-2xl">
-        {PLANS.map((plan) => (
-          <div key={plan.key}
-            className={`bg-white rounded-2xl border-2 p-6 flex flex-col shadow-sm transition-shadow hover:shadow-md ${plan.color}`}>
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-5 w-full max-w-7xl">
 
-            {/* Badge */}
-            <div className="flex justify-between items-start mb-4">
-              <div className={`px-2.5 py-1 rounded-full text-xs font-semibold ${plan.badgeColor}`}>
-                {plan.badge}
-              </div>
-              {plan.icon}
-            </div>
-
-            {/* Title */}
-            <h2 className="text-xl font-bold text-gray-900">{plan.title}</h2>
-            <p className="text-sm text-gray-500 mt-0.5 mb-4">{plan.subtitle}</p>
-
-            {/* Price */}
-            <div className="mb-5">
-              <span className="text-3xl font-extrabold text-gray-900">{plan.price}</span>
-              <span className="text-sm text-gray-500 ml-2">{plan.priceNote}</span>
-            </div>
-
-            {/* Features */}
-            <ul className="space-y-2 flex-1 mb-6">
-              {plan.features.map((f, i) => (
-                <li key={i} className="flex items-center gap-2 text-sm">
-                  {f.ok
-                    ? <CheckCircle size={16} className="text-green-500 flex-shrink-0" />
-                    : <XCircle    size={16} className="text-red-400 flex-shrink-0" />}
-                  <span className={f.ok ? "text-gray-700" : "text-gray-400"}>{f.text}</span>
-                </li>
-              ))}
-            </ul>
-
-            {/* CTA */}
-            <button
-              onClick={() => handleSelect(plan.key)}
-              disabled={loading !== null}
-              className={`w-full py-2.5 rounded-xl font-semibold text-sm transition-all disabled:opacity-50 ${plan.btnClass}`}>
-              {loading === plan.key ? "Setting up…" : plan.btnLabel}
-            </button>
+        {/* FREE */}
+        <div className="bg-white rounded-2xl border-2 border-gray-200 p-6 flex flex-col shadow-sm">
+          <h2 className="text-xl font-bold text-gray-900">{PLAN_LABEL.FREE}</h2>
+          <p className="text-sm text-gray-500 mb-4">Everything to run a small community</p>
+          <div className="mb-5">
+            <span className="text-3xl font-extrabold text-gray-900">$0</span>
+            <span className="text-sm text-gray-500 ml-2">15 units included</span>
           </div>
-        ))}
+          <ul className="space-y-2 flex-1 mb-6">
+            {PLAN_FEATURES.FREE.map((f) => (
+              <li key={f} className="flex items-start gap-2 text-sm text-gray-700">
+                <CheckCircle size={16} className="text-green-500 mt-0.5 flex-shrink-0" />{f}
+              </li>
+            ))}
+          </ul>
+          <button
+            onClick={chooseFree}
+            disabled={busy !== null || (currentPlan && currentPlan !== "FREE")}
+            className="w-full py-2.5 rounded-xl font-semibold text-sm bg-gray-800 hover:bg-gray-700 text-white disabled:opacity-50">
+            {busy === "FREE" ? "Setting up..." : currentPlan === "FREE" ? "Current plan" : "Select Free"}
+          </button>
+        </div>
+
+        {/* PAID */}
+        {PAID.map((plan) => {
+          const n = parseInt(units[plan], 10) || 0;
+          const popular = plan === "STANDARD";
+          const isCurrent = currentPlan === plan;
+          return (
+            <div key={plan}
+              className={`bg-white rounded-2xl border-2 p-6 flex flex-col shadow-sm ${popular ? "border-[var(--color-primary)] ring-2 ring-[var(--color-primary)]" : "border-gray-200"}`}>
+              <div className="flex items-center justify-between">
+                <h2 className="text-xl font-bold text-gray-900">{PLAN_LABEL[plan]}</h2>
+                {popular && <span className="text-[10px] font-bold uppercase px-2 py-1 rounded-full bg-blue-50 text-blue-700">Most popular</span>}
+              </div>
+              <p className="text-sm text-gray-500 mb-4">{trialDays}-day free trial, then per unit</p>
+              <div className="mb-4">
+                <span className="text-3xl font-extrabold text-gray-900">{money(prices[plan])}</span>
+                <span className="text-sm text-gray-500 ml-2">/ unit / month</span>
+              </div>
+              <ul className="space-y-2 flex-1 mb-5">
+                {PLAN_FEATURES[plan].map((f) => (
+                  <li key={f} className="flex items-start gap-2 text-sm text-gray-700">
+                    <CheckCircle size={16} className="text-green-500 mt-0.5 flex-shrink-0" />{f}
+                  </li>
+                ))}
+              </ul>
+
+              <label className="block text-sm font-medium text-gray-700 mb-1">How many units?</label>
+              <input
+                type="number" min={1}
+                value={units[plan]}
+                onChange={(e) => setUnits((u) => ({ ...u, [plan]: e.target.value }))}
+                className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm mb-2 focus:outline-none focus:ring-2 focus:ring-gray-800"
+              />
+              <p className="text-xs text-gray-500 mb-4">
+                {n > 0 ? <>After the trial: <strong>{money(n * prices[plan])}</strong> / month for {n} unit{n === 1 ? "" : "s"}</> : "Enter your number of units"}
+              </p>
+
+              <button
+                onClick={() => choosePaid(plan)}
+                disabled={busy !== null || !paymentsOn}
+                className="w-full py-2.5 rounded-xl font-semibold text-sm text-white bg-[var(--color-primary)] hover:opacity-90 disabled:opacity-50">
+                {busy === plan ? "Redirecting..." : isCurrent ? "Update units" : `Start ${trialDays}-day free trial`}
+              </button>
+            </div>
+          );
+        })}
       </div>
 
-      {/* Pricing note */}
-      <div className="mt-8 max-w-xl text-center">
-        <p className="text-xs text-gray-400">
-          Standard plan: First 15 units are always free.
-          Each additional unit costs <strong>$1/month</strong>.
-          <br />
-          Example: 20 units = $5/month · 50 units = $35/month.
-        </p>
+      {/* Book a demo */}
+      <div className="mt-10 w-full max-w-3xl bg-white border-2 border-dashed border-gray-300 rounded-2xl p-6 flex flex-col sm:flex-row items-center justify-between gap-4">
+        <div>
+          <h3 className="text-lg font-bold text-gray-900">Want to see it in action first?</h3>
+          <p className="text-sm text-gray-500 mt-1">
+            Book a demo: tell us about your community, our team will contact you to set a date, then you get a demo account
+            with sample data to try for 15 days.
+          </p>
+        </div>
+        <button
+          onClick={() => navigate("/book-demo")}
+          className="px-6 py-2.5 rounded-xl font-semibold text-sm text-white whitespace-nowrap hover:opacity-90"
+          style={{ backgroundColor: "var(--color-primary)" }}>
+          Book a Demo
+        </button>
       </div>
+
+      <p className="mt-8 text-xs text-gray-400 max-w-xl text-center">
+        You pick the plan and the number of units; billing is monthly per unit once the trial ends.
+        You can change the number of units later from Settings &gt; Billing.
+      </p>
+      <button onClick={() => navigate(-1)} className="mt-4 text-sm text-gray-500 hover:text-gray-700 underline">Back</button>
     </div>
   );
 }

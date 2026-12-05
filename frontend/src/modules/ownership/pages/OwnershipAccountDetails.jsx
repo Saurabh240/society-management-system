@@ -3,8 +3,10 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useParams, useLocation } from "react-router-dom";
 import { toast } from "react-toastify";
-import { ChevronLeft, Pencil } from "lucide-react";
-import { getOwnerById } from "../ownershipApi";
+import { Pencil } from "lucide-react";
+import { getOwnerById, getAllOwners } from "../ownershipApi";
+import DetailNav from "@/shared/components/DetailNav";
+import useSiblingNav from "@/shared/hooks/useSiblingNav";
 import Card from "@/components/ui/Card";
 import Button from "@/components/ui/Button";
 
@@ -24,6 +26,27 @@ const OwnershipAccountDetails = () => {
   const [owner, setOwner]     = useState(null);
   const [loading, setLoading] = useState(true);
 
+  // Previous / next owner. Opened from a unit -> walk the owners of that association;
+  // opened from the Ownership Accounts list -> walk the whole list, in the same order.
+  const inUnitContext = !!associationId;
+  const currentUnit   = unitId || state?.unitId;
+  const pager = useSiblingNav({
+    fetchList: getAllOwners,
+    currentId: `${id}:${currentUnit}`,
+    getId: (r) => `${r.ownerId}:${r.unitId}`,
+    filter: inUnitContext ? (r) => String(r.associationId) === String(associationId) : undefined,
+    pathFor: (_key, r) => inUnitContext
+      ? `/dashboard/associations/${r.associationId}/units/${r.unitId}/accounts/${r.ownerId}`
+      : `/dashboard/associations/accounts/${r.ownerId}`,
+    stateFor: (_key, r) => ({
+      id: r.ownerId,
+      associationId: r.associationId,
+      associationName: r.associationName,
+      unitId: r.unitId,
+      unitNumber: r.unitNumber,
+    }),
+  });
+
   useEffect(() => {
   
     const finalId = id;
@@ -34,7 +57,7 @@ const OwnershipAccountDetails = () => {
       .then((res) => setOwner(res.data?.data || null))
       .catch(() => toast.error("Failed to load owner details."))
       .finally(() => setLoading(false));
-  }, [id, unitId, associationId]); 
+  }, [id, unitId, associationId, state?.unitId, state?.associationId]);
  
 
   if (loading) return <div className="p-6 text-sm text-blue-900">Loading…</div>;
@@ -48,14 +71,15 @@ const OwnershipAccountDetails = () => {
   return (
     <div className="p-6 max-w-6xl mx-auto text-gray-800">
 
-      {/* Back button */}
-      <button
-        onClick={() => navigate(-1)}
-        className="flex items-center text-blue-900 hover:text-blue-800 mb-4 transition-colors font-medium text-sm group"
-      >
-        <ChevronLeft size={18} className="mr-1 group-hover:-translate-x-1 transition-transform" />
-        <span>Back to Ownership Accounts</span>
-      </button>
+      <DetailNav
+        parentLabel={inUnitContext ? `Unit ${unitNumber}` : "Ownership Accounts"}
+        onParent={() => navigate(inUnitContext
+          ? `/dashboard/associations/${associationId}/units/view/${unitId}`
+          : "/dashboard/associations/accounts")}
+        listLabel="Ownership Accounts"
+        onList={inUnitContext ? () => navigate("/dashboard/associations/accounts") : undefined}
+        pager={pager}
+      />
 
       {/* Page title + Edit button */}
       <div className="flex items-center justify-between mb-8">

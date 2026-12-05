@@ -70,10 +70,44 @@ public class MailService {
         MailjetRequest request = new MailjetRequest(Emailv31.resource)
                 .property(Emailv31.MESSAGES, new JSONArray().put(message));
 
+        post(client, request);
+    }
+
+    /** Plain-text notification e-mail (support tickets, feature suggestions, ...). */
+    public void sendNotification(String toEmail, String subject, String body, String replyTo) {
+        ClientOptions options = ClientOptions.builder()
+                .apiKey(apiKey)
+                .apiSecretKey(apiSecret)
+                .build();
+        MailjetClient client = new MailjetClient(options);
+
+        JSONObject message = new JSONObject();
+        message.put("From", new JSONObject().put("Email", fromEmail).put("Name", fromName));
+        message.put("To", new JSONArray().put(new JSONObject().put("Email", toEmail)));
+        if (replyTo != null && !replyTo.isBlank()) {
+            message.put("ReplyTo", new JSONObject().put("Email", replyTo));
+        }
+        message.put("Subject", subject);
+        message.put("TextPart", body);
+
+        MailjetRequest request = new MailjetRequest(Emailv31.resource)
+                .property(Emailv31.MESSAGES, new JSONArray().put(message));
+        post(client, request);
+    }
+
+    /** Sends and surfaces the real reason (network error, 401 bad keys, 400 bad sender ...). */
+    private void post(MailjetClient client, MailjetRequest request) {
         try {
-            client.post(request);
+            com.mailjet.client.MailjetResponse response = client.post(request);
+            int status = response.getStatus();
+            if (status < 200 || status >= 300) {
+                throw new RuntimeException("Mailjet rejected the email: HTTP " + status + " " + response.getData());
+            }
+        } catch (RuntimeException e) {
+            throw e;
         } catch (Exception e) {
-            throw new RuntimeException("Failed to send email", e);
+            throw new RuntimeException("Failed to send email: "
+                    + e.getClass().getSimpleName() + ": " + e.getMessage(), e);
         }
     }
 }
