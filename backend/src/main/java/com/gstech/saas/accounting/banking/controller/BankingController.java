@@ -67,6 +67,13 @@ public class BankingController {
         return ResponseEntity.ok(
                 ApiResponse.success(bankingService.updateAccount(id, request)));
     }
+    /** PATCH /api/v1/accounting/banking/{id}/active?value=true|false : inactivate / reactivate */
+    @PatchMapping("/{id}/active")
+    public ResponseEntity<ApiResponse<BankAccountResponse>> setActive(
+            @PathVariable Long id, @RequestParam boolean value) {
+        return ResponseEntity.ok(ApiResponse.success(bankingService.setActive(id, value)));
+    }
+
     /**
      * DELETE /api/v1/accounting/banking/{id}  →  204 No Content
      */

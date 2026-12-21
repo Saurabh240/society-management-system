@@ -3,6 +3,19 @@ package com.gstech.saas.associations.unit.service;
 import java.util.List;
 import java.util.Optional;
 
+import com.gstech.saas.accounting.coa.dto.AccountType;
+import com.gstech.saas.accounting.coa.model.Coa;
+import com.gstech.saas.accounting.coa.repository.CoaRepository;
+import com.gstech.saas.accounting.invoice.dto.CreateInvoiceRequest;
+import com.gstech.saas.accounting.invoice.dto.InvoiceLineItemRequest;
+import com.gstech.saas.accounting.invoice.service.UnitInvoiceService;
+import com.gstech.saas.accounting.journal.dto.CreateJournalRequest;
+import com.gstech.saas.accounting.journal.dto.JournalLineRequest;
+import com.gstech.saas.accounting.journal.service.JournalService;
+import com.gstech.saas.accounting.ledger.dto.LedgerSourceType;
+import com.gstech.saas.accounting.ledger.dto.LineBasis;
+import java.math.BigDecimal;
+import java.time.LocalDate;
 import com.gstech.saas.associations.owner.model.UnitOwner;
 import com.gstech.saas.associations.unit.model.OccupancyStatus;
 import org.springframework.http.HttpStatus;
@@ -40,6 +53,9 @@ public class UnitService {
     private final AssociationRepository associationRepository;
     private final AuditService auditService;
     private final SubscriptionService subscriptionService;
+    private final UnitInvoiceService unitInvoiceService;
+    private final JournalService journalService;
+    private final CoaRepository coaRepository;
 
     @Transactional
     public UnitResponse save(UnitSaveRequest request, Long userId) {
@@ -69,7 +85,9 @@ public class UnitService {
                 .city(request.city())
                 .state(request.state())
                 .zipCode(request.zipCode())
-                .balance(request.balance())
+                // The opening balance is posted below as a real ledger entry,
+                // which is what moves the unit balance.
+                .balance(BigDecimal.ZERO)
                 // Renter fields only stored when RENTED
                 .renterFirstName(isRented ? request.renterFirstName() : null)
                 .renterLastName(isRented ? request.renterLastName() : null)
@@ -78,6 +96,9 @@ public class UnitService {
                 .build();
 
         Unit saved = unitRepository.save(unit);
+        if (request.balance() != null && request.balance().signum() > 0) {
+            postOpeningBalance(saved, request.balance(), "CREDIT".equals(request.balanceType()));
+        }
         associationRepository.increaseTotalUnits(association.getId());
         auditService.log(AuditEvent.CREATE.name(), ENTITY, saved.getId(), userId);
         log.info("Unit created: id={}, associationId={}, tenantId={}", saved.getId(), association.getId(), tenantId);
@@ -180,6 +201,11 @@ public class UnitService {
         Unit unit = unitRepository.findById(id)
                 .orElseThrow(() -> new UnitExceptions("Unit not found", HttpStatus.NOT_FOUND));
         requireTenantMatch(unit.getTenantId());
+        if (unit.getUnitOwners() != null && !unit.getUnitOwners().isEmpty()) {
+            throw new UnitExceptions(
+                    "This unit has owners and cannot be deleted. Remove or replace the owners first.",
+                    HttpStatus.CONFLICT);
+        }
         Long associationId = unit.getAssociation().getId();
         unitRepository.delete(unit);
         associationRepository.decreaseTotalUnits(associationId);
@@ -188,6 +214,41 @@ public class UnitService {
     }
 
     // ── Helpers ────────────────────────────────────────────────────────────────
+
+    /**
+     * Opening balance (Issue 25): DEBIT = opening invoice (owner owes),
+     * CREDIT = opening credit (Dr income / Cr Accounts Receivable). Both show on the unit ledger.
+     */
+    private void postOpeningBalance(Unit unit, BigDecimal amount, boolean credit) {
+        Long tenantId = unit.getTenantId() != null ? unit.getTenantId() : requireTenantId();
+        Coa income = coaRepository.findFirstByTenantIdAndAccountTypeAndIsDeletedFalse(tenantId, AccountType.INCOME)
+                .orElseThrow(() -> new UnitExceptions(
+                        "Add an income account in the Chart of Accounts before entering an opening balance",
+                        HttpStatus.BAD_REQUEST));
+        LocalDate today = LocalDate.now();
+
+        if (!credit) {
+            unitInvoiceService.create(unit.getId(), new CreateInvoiceRequest(
+                    today, today,
+                    List.of(new InvoiceLineItemRequest("Opening balance invoice", income.getId(), amount)),
+                    "Opening balance"));
+            return;
+        }
+
+        Coa ar = coaRepository.findByTenantIdAndAccountCodeAndIsDeletedFalse(tenantId, "1100")
+                .orElseThrow(() -> new UnitExceptions(
+                        "Accounts Receivable account (code 1100) not found. Check Chart of Accounts setup.",
+                        HttpStatus.BAD_REQUEST));
+        List<JournalLineRequest> lines = new java.util.ArrayList<>();
+        lines.add(new JournalLineRequest(income.getId(), "Opening balance credit",
+                amount, BigDecimal.ZERO, LedgerSourceType.CREDIT, LineBasis.ACCRUAL, unit.getId()));
+        lines.add(new JournalLineRequest(ar.getId(), "Opening balance credit",
+                BigDecimal.ZERO, amount, LedgerSourceType.CREDIT, LineBasis.ACCRUAL, unit.getId()));
+        journalService.create(new CreateJournalRequest(
+                today, unit.getAssociation().getId(), "Opening balance credit - Unit " + unit.getUnitNumber(), null, lines));
+        unit.setBalance(unit.getBalance().subtract(amount));
+        unitRepository.save(unit);
+    }
 
     private Long requireTenantId() {
         Long tenantId = TenantContext.get();
@@ -210,9 +271,14 @@ public class UnitService {
     }
 
     private UnitResponse toResponse(Unit unit) {
-        List<String> ownerNames = unit.getUnitOwners() == null ? List.of()
-                : unit.getUnitOwners().stream()
+        List<UnitOwner> currentOwners = unit.getUnitOwners() == null ? List.<UnitOwner>of()
+                : unit.getUnitOwners().stream().filter(UnitOwner::isActive).toList();
+        List<String> ownerNames = currentOwners.stream()
                 .map(uo -> uo.getOwner().getFirstName() + " " + uo.getOwner().getLastName())
+                .toList();
+
+        List<Long> ownerIds = currentOwners.stream()
+                .map(uo -> uo.getOwner().getId())
                 .toList();
 
         return new UnitResponse(
@@ -233,7 +299,9 @@ public class UnitService {
                 unit.getRenterFirstName(),
                 unit.getRenterLastName(),
                 unit.getRenterEmail(),
-                unit.getRenterPhone());
+                unit.getRenterPhone(),
+                ownerIds,
+                currentOwners.isEmpty() ? "INACTIVE" : "ACTIVE");
     }
 
     private UnitDetailedResponse toDetailedResponse(Unit unit) {

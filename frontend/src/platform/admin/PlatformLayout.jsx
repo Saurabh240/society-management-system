@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
-import { Building2, ChevronDown, CreditCard, HelpCircle, LayoutDashboard, Settings } from "lucide-react";
+import { Building2, ChevronDown, CreditCard, HelpCircle, LayoutDashboard, Settings, Wrench } from "lucide-react";
 import { clearStorage } from "../../shared/utils/storage";
 import { MENUS, PlatformMeProvider, usePlatformMe } from "./PlatformContext";
 
@@ -14,7 +14,7 @@ const ITEMS = {
 
 const linkCls = ({ isActive }) =>
   `flex items-center gap-3 px-4 py-3 text-[13px] border-b border-neutral-200 whitespace-nowrap transition ${
-    isActive ? "bg-neutral-900 text-white" : "bg-neutral-100 text-neutral-800 hover:bg-neutral-200"
+    isActive ? "bg-[var(--color-primary)] text-white" : "bg-neutral-100 text-neutral-800 hover:bg-neutral-200"
   }`;
 
 function Shell() {
@@ -77,6 +77,11 @@ function Shell() {
               </NavLink>
             );
           })}
+          {can("tenants", "view") && (
+            <NavLink to="/dashboard/maintenance-notices" className={linkCls}>
+              <Wrench size={15} /> Maintenance Notices
+            </NavLink>
+          )}
         </nav>
 
         {/* Content */}

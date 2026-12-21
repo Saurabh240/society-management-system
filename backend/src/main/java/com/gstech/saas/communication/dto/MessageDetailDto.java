@@ -22,6 +22,7 @@ public class MessageDetailDto {
     private MessageStatus status;
     private Channel channel;
     private Long templateId;
+    private String fromEmail;
 
     /** Aggregate delivery status summary (populated for sent messages) */
     @JsonProperty("delivery_status")

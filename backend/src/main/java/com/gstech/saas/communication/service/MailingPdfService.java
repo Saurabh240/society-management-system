@@ -55,8 +55,15 @@ public class MailingPdfService {
     @Transactional
     public byte[] generateAllAsZip(Long mailingId) throws IOException {
         Message message = messageRepository.findById(mailingId).orElseThrow();
-        List<OwnerDto> owners =
-                ownerLookupService.findOwnersByAssociation(message.getAssociationId());
+        // Only the owners picked for this mailing (no specific owner rows = broadcast to everyone)
+        java.util.Set<Long> selected = new java.util.HashSet<>();
+        for (var r : mailingRecipientRepository.findByMessageId(mailingId)) {
+            if (r.getOwnerId() != null) selected.add(r.getOwnerId());
+        }
+        List<OwnerDto> owners = ownerLookupService.findOwnersByAssociation(message.getAssociationId())
+                .stream()
+                .filter(o -> selected.isEmpty() || selected.contains(o.getOwnerId()))
+                .toList();
 
         ByteArrayOutputStream baos = new ByteArrayOutputStream();
         try (ZipOutputStream zip = new ZipOutputStream(baos)) {

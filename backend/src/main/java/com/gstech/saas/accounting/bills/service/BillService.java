@@ -346,6 +346,10 @@ public class BillService {
                 .findByIdAndTenantId(request.bankAccountId(), tenantId)
                 .orElseThrow(() -> new EntityNotFoundException(
                         "Bank account not found with id: " + request.bankAccountId()));
+        if (Boolean.FALSE.equals(bankAccount.getActive())) {
+            throw new IllegalStateException("Bank account '" + bankAccount.getBankAccountName()
+                    + "' is inactive. Reactivate it before recording transactions.");
+        }
 
         Coa apAccount = resolveApAccount(tenantId, request.apAccountId());
 

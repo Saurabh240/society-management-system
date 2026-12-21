@@ -67,4 +67,12 @@ public class Banking extends BaseEntity {
 
     @Column(name = "coa_account_id")
     private Long coaAccountId;
+
+    /** Inactive accounts accept no transactions (Issue 15). */
+    @Builder.Default
+    @Column(name = "is_active", nullable = false)
+    private Boolean active = true;
+
+    @Column(name = "opening_balance_date")
+    private java.time.LocalDate openingBalanceDate;
 }

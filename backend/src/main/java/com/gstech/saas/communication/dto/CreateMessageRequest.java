@@ -27,6 +27,10 @@ public class CreateMessageRequest {
 
     private Long templateId;
 
+    /** Optional sender address; blank = application default. */
+    @jakarta.validation.constraints.Email(message = "From address is not a valid email")
+    private String fromEmail;
+
     private Instant scheduledAt;
 
     private MessageStatus status;

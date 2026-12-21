@@ -14,6 +14,8 @@ const cap = (s) => s.charAt(0) + s.slice(1).toLowerCase();
 const scheduleText = (r) =>
   r.frequency === "DAILY" ? "Daily"
     : r.frequency === "WEEKLY" ? `Weekly on ${cap(r.dayOfWeek)}`
+    : r.frequency === "QUARTERLY" ? "Quarterly"
+    : r.frequency === "ANNUALLY" ? "Annually"
     : `Monthly on day ${r.dayOfMonth}`;
 
 export default function RecurringTaskFormPage() {
@@ -143,6 +145,8 @@ export default function RecurringTaskFormPage() {
                 <option value="DAILY">Daily</option>
                 <option value="WEEKLY">Weekly</option>
                 <option value="MONTHLY">Monthly</option>
+                <option value="QUARTERLY">Quarterly</option>
+                <option value="ANNUALLY">Annually</option>
               </select>
             </div>
             {form.frequency === "WEEKLY" && (
@@ -166,7 +170,7 @@ export default function RecurringTaskFormPage() {
 
         <div className="flex justify-end gap-3 pt-3">
           <button type="button" onClick={() => navigate("/dashboard/tasks")} className="px-5 py-2 text-sm border border-gray-300 rounded hover:bg-gray-50">Cancel</button>
-          <button type="submit" disabled={saving || loading} className="px-5 py-2 text-sm bg-gray-900 text-white rounded hover:bg-gray-700 disabled:opacity-60">
+          <button type="submit" disabled={saving || loading} className="px-5 py-2 text-sm bg-[var(--color-primary)] text-white rounded hover:bg-[var(--color-primary-hover)] disabled:opacity-60">
             {saving ? "Saving..." : "Create Recurring Task"}
           </button>
         </div>

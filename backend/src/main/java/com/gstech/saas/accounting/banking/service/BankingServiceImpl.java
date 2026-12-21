@@ -25,6 +25,8 @@ public class BankingServiceImpl implements BankingService {
     private final BankingRepository     bankingRepository;
     private final AssociationRepository associationRepository;
     private final CoaRepository coaRepository;
+    private final com.gstech.saas.accounting.ledger.repository.LedgerRepository ledgerRepository;
+    private final com.gstech.saas.accounting.journal.service.JournalService journalService;
 
     // ── LIST ─────────────────────────────────────────────────────────────────
 
@@ -72,7 +74,9 @@ public class BankingServiceImpl implements BankingService {
                 .accountNotes(request.accountNotes())
                 .checkPrintingEnabled(request.checkPrintingEnabled() != null
                         ? request.checkPrintingEnabled() : false)
-                .balance(request.balance() != null ? request.balance() : BigDecimal.ZERO)
+                // the opening balance is posted to the ledger below; the balance shown is the ledger total
+                .balance(BigDecimal.ZERO)
+                .openingBalanceDate(request.openingBalanceDate())
                 .build();
 
         banking = bankingRepository.save(banking); // first save — need the generated id for the COA code
@@ -88,7 +92,39 @@ public class BankingServiceImpl implements BankingService {
         banking.setCoaAccountId(coa.getId());
         banking = bankingRepository.save(banking);
 
+        if (request.balance() != null && request.balance().signum() > 0) {
+            postOpeningBalance(banking, request.balance(),
+                    request.openingBalanceDate() != null ? request.openingBalanceDate() : java.time.LocalDate.now());
+        }
+
         return mapToResponse(banking);
+    }
+
+    /** Dr bank GL account / Cr Opening Balance Equity, dated the opening balance date. */
+    private void postOpeningBalance(Banking banking, BigDecimal amount, java.time.LocalDate date) {
+        Long tenantId = TenantContext.get();
+        Coa equity = coaRepository.findFirstByTenantIdAndAccountTypeAndIsDeletedFalse(tenantId, AccountType.EQUITY)
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "Add an equity account (e.g. Opening Balance Equity) in the Chart of Accounts before entering an opening balance"));
+        java.util.List<com.gstech.saas.accounting.journal.dto.JournalLineRequest> lines = new java.util.ArrayList<>();
+        lines.add(new com.gstech.saas.accounting.journal.dto.JournalLineRequest(
+                banking.getCoaAccountId(), "Opening balance", amount, BigDecimal.ZERO,
+                com.gstech.saas.accounting.ledger.dto.LedgerSourceType.OTHER,
+                com.gstech.saas.accounting.ledger.dto.LineBasis.BOTH, null));
+        lines.add(new com.gstech.saas.accounting.journal.dto.JournalLineRequest(
+                equity.getId(), "Opening balance", BigDecimal.ZERO, amount,
+                com.gstech.saas.accounting.ledger.dto.LedgerSourceType.OTHER,
+                com.gstech.saas.accounting.ledger.dto.LineBasis.BOTH, null));
+        journalService.create(new com.gstech.saas.accounting.journal.dto.CreateJournalRequest(
+                date, banking.getAssociationId(), "Opening balance - " + banking.getBankAccountName(), null, lines));
+    }
+
+    @Override
+    @Transactional
+    public BankAccountResponse setActive(Long id, boolean active) {
+        Banking banking = findOwnedBanking(id);
+        banking.setActive(active);
+        return mapToResponse(bankingRepository.save(banking));
     }
 
     // ── UPDATE ────────────────────────────────────────────────────────────────
@@ -135,9 +171,7 @@ public class BankingServiceImpl implements BankingService {
         banking.setCheckPrintingEnabled(request.checkPrintingEnabled() != null
                 ? request.checkPrintingEnabled() : false);
 
-        if (request.balance() != null) {
-            banking.setBalance(request.balance());
-        }
+        // The balance is derived from the ledger, so it is not overwritten here.
 
         // Self-heal: a bank account created before V6/V11 (or one the backfill
         // somehow missed) can still have no linked GL account. Give it one on
@@ -162,7 +196,12 @@ public class BankingServiceImpl implements BankingService {
     @Override
     @Transactional
     public void deleteAccount(Long id) {
-        bankingRepository.delete(findOwnedBanking(id));
+        Banking banking = findOwnedBanking(id);
+        if (hasTransactions(banking)) {
+            throw new IllegalStateException(
+                    "This bank account has transactions and cannot be deleted. Inactivate it instead.");
+        }
+        bankingRepository.delete(banking);
     }
 
     @Override
@@ -185,6 +224,22 @@ public class BankingServiceImpl implements BankingService {
 
     // ── HELPERS ───────────────────────────────────────────────────────────────
 
+    /** Any ledger line other than the opening balance counts as a transaction. */
+    private boolean hasTransactions(Banking banking) {
+        if (banking.getCoaAccountId() == null) return false;
+        Long tenantId = TenantContext.get();
+        long lines = ledgerRepository.countByAccount(tenantId, banking.getCoaAccountId());
+        // an opening balance alone (2 basis rows) does not block deletion
+        return lines > 2;
+    }
+
+    private BigDecimal currentBalance(Banking banking) {
+        if (banking.getCoaAccountId() == null) return banking.getBalance();
+        return ledgerRepository.netDebitByAccountAndBasis(
+                TenantContext.get(), banking.getCoaAccountId(),
+                com.gstech.saas.accounting.ledger.dto.AccountingBasis.ACCRUAL);
+    }
+
     private BankAccountResponse mapToResponse(Banking banking) {
         return new BankAccountResponse(
                 banking.getId(),
@@ -197,9 +252,11 @@ public class BankingServiceImpl implements BankingService {
                 banking.getAccountNumberMasked(),
                 banking.getAccountNotes(),
                 banking.getCheckPrintingEnabled(),
-                banking.getBalance(),
+                currentBalance(banking),
                 banking.getCoaAccountId(),
-                banking.getCreatedAt()
+                banking.getCreatedAt(),
+                banking.getActive() == null || banking.getActive(),
+                hasTransactions(banking)
         );
     }
 

@@ -22,9 +22,30 @@ public class UserController {
 
     private final TenantService tenantService;
 
-    public UserController(UserService service, TenantService tenantService) {
+    private final com.gstech.saas.platform.user.service.MyProfileService myProfile;
+
+    public UserController(UserService service, TenantService tenantService,
+                          com.gstech.saas.platform.user.service.MyProfileService myProfile) {
         this.service = service;
         this.tenantService = tenantService;
+        this.myProfile = myProfile;
+    }
+
+    /** The logged-in user's own profile (Settings > Account). */
+    @GetMapping("/me")
+    public MyProfile me() {
+        return myProfile.me();
+    }
+
+    @PutMapping("/me")
+    public MyProfile updateMe(@Valid @RequestBody UpdateMyProfileRequest req) {
+        return myProfile.update(req);
+    }
+
+    @PostMapping("/me/password")
+    public ResponseEntity<Void> changeMyPassword(@Valid @RequestBody ChangeMyPasswordRequest req) {
+        myProfile.changePassword(req);
+        return ResponseEntity.noContent().build();
     }
 
     /**

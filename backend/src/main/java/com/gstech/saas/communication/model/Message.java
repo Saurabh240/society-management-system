@@ -45,4 +45,8 @@ public class Message extends BaseEntity {
     private Long templateId;
 
     private String recipientLabel;
+
+    /** Sender address chosen on the email form (null = application default). */
+    @Column(name = "from_email")
+    private String fromEmail;
 }

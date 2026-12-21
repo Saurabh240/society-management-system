@@ -64,7 +64,8 @@ public class RecurringTaskService {
                 .startDate(req.startDate())
                 .frequency(req.frequency())
                 .dayOfWeek(req.frequency() == RecurrenceFrequency.WEEKLY ? req.dayOfWeek() : null)
-                .dayOfMonth(req.frequency() == RecurrenceFrequency.MONTHLY ? req.dayOfMonth() : null)
+                .dayOfMonth(req.frequency() == RecurrenceFrequency.MONTHLY ? req.dayOfMonth()
+                        : req.frequency() == RecurrenceFrequency.QUARTERLY ? req.startDate().getDayOfMonth() : null)
                 .active(true)
                 .build();
         rt.setNextRunDate(firstRun(rt));
@@ -131,6 +132,7 @@ public class RecurringTaskService {
         return switch (rt.getFrequency()) {
             case DAILY -> start;
             case WEEKLY -> start.with(TemporalAdjusters.nextOrSame(rt.getDayOfWeek()));
+            case QUARTERLY, ANNUALLY -> start;
             case MONTHLY -> {
                 LocalDate candidate = monthDay(start.getYear(), start.getMonthValue(), rt.getDayOfMonth());
                 yield candidate.isBefore(start) ? monthDay(start.plusMonths(1).getYear(),
@@ -143,6 +145,11 @@ public class RecurringTaskService {
         return switch (rt.getFrequency()) {
             case DAILY -> last.plusDays(1);
             case WEEKLY -> last.plusWeeks(1);
+            case ANNUALLY -> last.plusYears(1);
+            case QUARTERLY -> {
+                LocalDate next = last.plusMonths(3);
+                yield monthDay(next.getYear(), next.getMonthValue(), rt.getDayOfMonth());
+            }
             case MONTHLY -> {
                 LocalDate next = last.plusMonths(1);
                 yield monthDay(next.getYear(), next.getMonthValue(), rt.getDayOfMonth());

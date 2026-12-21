@@ -28,6 +28,14 @@ export const createTenant = (body) => call(httpClient.post(`${base}/tenants`, bo
 export const updateTenant = (id, body) => call(httpClient.put(`${base}/tenants/${id}`, body));
 export const listSubscriptions = () => call(httpClient.get(`${base}/subscriptions`));
 
+// maintenance notices (banner + e-mail to tenant admins)
+export const listMaintenance = () => call(httpClient.get(`${base}/maintenance`));
+export const createMaintenance = (body) => call(httpClient.post(`${base}/maintenance`, body));
+export const updateMaintenance = (id, body) => call(httpClient.put(`${base}/maintenance/${id}`, body));
+export const setMaintenanceBanner = (id, enabled) => call(httpClient.put(`${base}/maintenance/${id}/banner`, null, { params: { enabled } }));
+export const sendMaintenanceEmail = (id) => call(httpClient.post(`${base}/maintenance/${id}/send-email`));
+export const deleteMaintenance = (id) => call(httpClient.delete(`${base}/maintenance/${id}`));
+
 // platform users and roles
 export const listPlatformUsers = () => call(httpClient.get(`${base}/users`));
 export const createPlatformUser = (body) => call(httpClient.post(`${base}/users`, body));

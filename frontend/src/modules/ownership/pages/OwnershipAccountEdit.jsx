@@ -37,6 +37,8 @@ const OwnershipAccountEdit = () => {
           termStartDate:   owner.termStartDate ? String(owner.termStartDate).slice(0, 10) : "",
           termEndDate:     owner.termEndDate   ? String(owner.termEndDate).slice(0, 10)   : "",
           designation:     owner.designation || "",
+          ownershipStartDate: owner.ownershipStartDate ? String(owner.ownershipStartDate).slice(0, 10) : "",
+          ownershipEndDate:   owner.ownershipEndDate   ? String(owner.ownershipEndDate).slice(0, 10)   : "",
         });
       })
       .catch(() => toast.error("Failed to load owner details."))

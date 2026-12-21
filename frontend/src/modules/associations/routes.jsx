@@ -16,7 +16,9 @@ import OwnershipAccountEdit from "../ownership/pages/OwnershipAccountEdit";
 import UnitLedgerPage from "./pages/UnitLedgerPage";
 import CreateInvoicePage from "../associations/pages/CreateInvoicePage";
 import ReceivePaymentPage from "../associations/pages/ReceivePaymentPage";
+import UnitAdjustmentPage from "../associations/pages/UnitAdjustmentPage";
 import UnitRecurringTransactionsPage from "./pages/UnitRecurringTransactionsPage";
+import RecurringTransactionFormPage from "./pages/RecurringTransactionFormPage";
 export const associationRoutes = (
   <>
     {/* Associations */}
@@ -73,15 +75,35 @@ export const associationRoutes = (
       path="associations/:associationId/units/:unitId/recurring"
       element={<UnitRecurringTransactionsPage />}
     />
+    <Route
+      path="associations/:associationId/units/:unitId/recurring/new"
+      element={<RecurringTransactionFormPage />}
+    />
+    <Route
+      path="associations/:associationId/units/:unitId/recurring/:rid/edit"
+      element={<RecurringTransactionFormPage />}
+    />
 {/* Create Invoice */}
     <Route
       path="associations/:associationId/units/:unitId/invoice/create"
+      element={<CreateInvoicePage />}
+    />
+    <Route
+      path="associations/:associationId/units/:unitId/invoice/:invoiceId/edit"
       element={<CreateInvoicePage />}
     />
 {/* Receive Payment Page */}
     <Route
       path="associations/:associationId/units/:unitId/payment/receive"
       element={<ReceivePaymentPage />}
+    />
+    <Route
+      path="associations/:associationId/units/:unitId/issue-credit"
+      element={<UnitAdjustmentPage mode="credit" />}
+    />
+    <Route
+      path="associations/:associationId/units/:unitId/issue-refund"
+      element={<UnitAdjustmentPage mode="refund" />}
     />
     <Route
       path="associations/units/:unitId/payment/receive"

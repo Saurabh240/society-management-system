@@ -15,14 +15,7 @@ export default function AssociationUnitCreate() {
       const response = await createUnit(data);
       if (response.status === 200 || response.status === 201) {
         toast.success("Unit created successfully!");
-        const created = response.data?.data;
-        // An owner is a separate record (it needs email, phone and address), so a
-        // unit that is owner-occupied/rented continues on the Add Owner page with
-        // the unit pre-selected. Otherwise the list showed "—" under Owner.
-        if (created?.id && ["OWNER_OCCUPIED", "RENTED"].includes(data.occupancyStatus)) {
-          navigate(`/dashboard/associations/${created.associationId ?? data.associationId}/units/${created.id}/owners/add`);
-          return;
-        }
+        // Back to the list; owners are added from the "+ Add owner" link there.
         navigate("/dashboard/associations/units");
       }
     } catch (error) {

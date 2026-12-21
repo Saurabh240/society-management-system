@@ -27,5 +27,7 @@ public record UnitResponse(
         String renterFirstName,
         String renterLastName,
         String renterEmail,
-        String renterPhone
+        String renterPhone,
+        List<Long> ownerIds, // same order as ownerNames, used to link to owner details
+        String status        // ACTIVE when the unit has at least one current owner, else INACTIVE
 ) {}

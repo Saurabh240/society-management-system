@@ -68,9 +68,8 @@ public class TaskService {
                 .dueDate(req.dueDate())
                 .build());
 
-        if (!assignee.getId().equals(me.getId())) {
-            notifyAssigned(task, assignee, me);
-        }
+        // Assigning to yourself also sends the email (if your preference is Email)
+        notifyAssigned(task, assignee, me);
         return toResponses(List.of(task), tenantId).get(0);
     }
 
@@ -95,7 +94,7 @@ public class TaskService {
         Task saved = taskRepository.save(task);
 
         User me = currentUser.require();
-        if (reassigned && !assignee.getId().equals(me.getId())) {
+        if (reassigned) {
             notifyAssigned(saved, assignee, me);
         }
         return toResponses(List.of(saved), tenantId).get(0);

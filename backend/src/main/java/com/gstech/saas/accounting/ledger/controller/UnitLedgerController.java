@@ -42,7 +42,7 @@ public class UnitLedgerController {
     public ResponseEntity<ApiResponse<Page<UnitLedgerEntryResponse>>> getTransactions(
             @PathVariable Long unitId,
             UnitLedgerTransactionRequest request,
-            @PageableDefault(size = 20) Pageable pageable) {
+            @PageableDefault(size = 1000, sort = {"date", "id"}) Pageable pageable) {
 
         return ResponseEntity.ok(
                 ApiResponse.success(

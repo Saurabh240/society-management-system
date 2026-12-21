@@ -32,6 +32,8 @@ public class UnitLedgerServiceImpl implements UnitLedgerService {
     private final UnitRepository unitRepository;
     private final LedgerRepository ledgerRepository;
     private final CoaRepository coaRepository;
+    private final com.gstech.saas.accounting.invoice.repository.InvoiceRepository invoiceRepository;
+    private final com.gstech.saas.accounting.invoice.repository.InvoicePaymentRepository invoicePaymentRepository;
 
     private static final String AR_ACCOUNT_CODE = "1100";
 
@@ -127,6 +129,18 @@ public class UnitLedgerServiceImpl implements UnitLedgerService {
                         .stream()
                         .collect(Collectors.toMap(Coa::getId, Coa::getAccountName));
 
+        // Map ledger rows back to the invoice / payment that produced them (via journal id)
+        Set<Long> journalIds = filtered.stream().map(Ledger::getJournalId)
+                .filter(Objects::nonNull).collect(Collectors.toSet());
+        Map<Long, com.gstech.saas.accounting.invoice.model.Invoice> invoiceByJournal = new HashMap<>();
+        Map<Long, com.gstech.saas.accounting.invoice.model.InvoicePayment> paymentByJournal = new HashMap<>();
+        if (!journalIds.isEmpty()) {
+            invoiceRepository.findByTenantIdAndJournalIdIn(tenantId, journalIds)
+                    .forEach(i -> invoiceByJournal.put(i.getJournalId(), i));
+            invoicePaymentRepository.findByTenantIdAndJournalIdIn(tenantId, journalIds)
+                    .forEach(p -> paymentByJournal.put(p.getJournalId(), p));
+        }
+
         BigDecimal runningBalance = BigDecimal.ZERO;
         List<UnitLedgerEntryResponse> responseList = new ArrayList<>();
 
@@ -154,7 +168,12 @@ public class UnitLedgerServiceImpl implements UnitLedgerService {
                     accountNameMap.getOrDefault(ledger.getAccountId(), "Unknown Account"),
                     transactionType,
                     amount,
-                    runningBalance
+                    runningBalance,
+                    ledger.getJournalId(),
+                    invoiceByJournal.containsKey(ledger.getJournalId()) ? invoiceByJournal.get(ledger.getJournalId()).getId() : null,
+                    invoiceByJournal.containsKey(ledger.getJournalId())
+                            ? com.gstech.saas.accounting.invoice.service.InvoiceNumber.of(invoiceByJournal.get(ledger.getJournalId())) : null,
+                    paymentByJournal.containsKey(ledger.getJournalId()) ? paymentByJournal.get(ledger.getJournalId()).getId() : null
             ));
         }
 

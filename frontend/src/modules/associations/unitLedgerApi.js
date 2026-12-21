@@ -10,6 +10,44 @@ export const getUnitLedgerTransactions = (unitId, params = {}) => {
   return httpClient.get(`/api/v1/units/${unitId}/ledger`, { params: clean });
 };
 
+/** Fetches the invoice PDF and saves it in the browser. */
+export const downloadInvoicePdf = async (unitId, invoiceId, filename) => {
+    const res = await httpClient.get(`/api/v1/units/${unitId}/invoices/${invoiceId}/pdf`, { responseType: "blob" });
+    const url = URL.createObjectURL(new Blob([res.data], { type: "application/pdf" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename || `INV-${invoiceId}.pdf`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+};
+
+/** E-mails the invoice PDF to the unit's current owners; resolves to the list of addresses. */
+export const emailInvoice = (unitId, invoiceId, payload) =>
+    httpClient.post(`/api/v1/units/${unitId}/invoices/${invoiceId}/email`, payload ?? null).then((r) => r.data?.data ?? []);
+
+export const getInvoiceEmailDraft = (unitId, invoiceId) =>
+    httpClient.get(`/api/v1/units/${unitId}/invoices/${invoiceId}/email-draft`).then((r) => r.data?.data ?? r.data);
+
+export const getInvoiceDetail = (unitId, invoiceId) =>
+    httpClient.get(`/api/v1/units/${unitId}/invoices/${invoiceId}`).then((r) => r.data?.data ?? r.data);
+
+export const updateInvoice = (unitId, invoiceId, data) =>
+    httpClient.put(`/api/v1/units/${unitId}/invoices/${invoiceId}`, data);
+
+export const deleteInvoice = (unitId, invoiceId) =>
+    httpClient.delete(`/api/v1/units/${unitId}/invoices/${invoiceId}`);
+
+export const updateInvoicePayment = (unitId, paymentId, data) =>
+    httpClient.put(`/api/v1/units/${unitId}/invoices/payments/${paymentId}`, data);
+
+export const issueUnitCredit = (unitId, data) =>
+    httpClient.post(`/api/v1/units/${unitId}/credits`, data);
+
+export const issueUnitRefund = (unitId, data) =>
+    httpClient.post(`/api/v1/units/${unitId}/refunds`, data);
+
 export const createUnitInvoice = (unitId, data) =>
     httpClient.post(`/api/v1/units/${unitId}/invoices`, data);
 
@@ -51,6 +89,18 @@ export const getRecurringTransactions = (unitId) =>
 
 export const createRecurringTransaction = (unitId, data) =>
     httpClient.post(`/api/v1/units/${unitId}/recurring-transactions`, data);
+
+export const updateRecurringTransaction = (unitId, id, data) =>
+    httpClient.put(`/api/v1/units/${unitId}/recurring-transactions/${id}`, data);
+
+export const pauseRecurringTransaction = (unitId, id) =>
+    httpClient.post(`/api/v1/units/${unitId}/recurring-transactions/${id}/pause`);
+
+export const resumeRecurringTransaction = (unitId, id) =>
+    httpClient.post(`/api/v1/units/${unitId}/recurring-transactions/${id}/resume`);
+
+export const postNextRecurringTransaction = (unitId, id) =>
+    httpClient.post(`/api/v1/units/${unitId}/recurring-transactions/${id}/post-next`);
 
 export const endRecurringTransaction = (unitId, id) =>
     httpClient.delete(`/api/v1/units/${unitId}/recurring-transactions/${id}`);

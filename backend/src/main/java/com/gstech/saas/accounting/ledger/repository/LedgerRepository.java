@@ -8,6 +8,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -50,6 +51,28 @@ WHERE l.tenantId = :tenantId
             @Param("to") LocalDate to,
             @Param("basis") AccountingBasis basis
     );
+
+    /** Current balance of one GL account (debits minus credits), one basis so nothing is double counted. */
+    @Query("""
+SELECT COALESCE(SUM(l.debit - l.credit), 0)
+FROM Ledger l
+WHERE l.tenantId = :tenantId
+  AND l.accountId = :accountId
+  AND l.accountingBasis = :basis
+""")
+    BigDecimal netDebitByAccountAndBasis(
+            @Param("tenantId") Long tenantId,
+            @Param("accountId") Long accountId,
+            @Param("basis") AccountingBasis basis
+    );
+
+    @Query("""
+SELECT COUNT(l)
+FROM Ledger l
+WHERE l.tenantId = :tenantId
+  AND l.accountId = :accountId
+""")
+    long countByAccount(@Param("tenantId") Long tenantId, @Param("accountId") Long accountId);
 
     /** Debits minus credits for one basis (use for EXPENSES). */
     @Query("""
@@ -124,6 +147,24 @@ WHERE l.tenantId = :tenantId
             @Param("tenantId") Long tenantId,
             @Param("associationId") Long associationId
     );
+
+    /** All lines of one account for one unit on one basis (the unit's A/R rows). */
+    @Query("""
+SELECT l FROM Ledger l
+WHERE l.tenantId = :tenantId
+  AND l.unitId = :unitId
+  AND l.accountId = :accountId
+  AND l.accountingBasis = :basis
+""")
+    List<Ledger> findUnitAccountRows(
+            @Param("tenantId") Long tenantId,
+            @Param("unitId") Long unitId,
+            @Param("accountId") Long accountId,
+            @Param("basis") AccountingBasis basis);
+
+    @Modifying(flushAutomatically = true)
+    @Query("DELETE FROM Ledger l WHERE l.tenantId = :tenantId AND l.journalId = :journalId")
+    int deleteByJournal(@Param("tenantId") Long tenantId, @Param("journalId") Long journalId);
 
     @Query("""
 SELECT COALESCE(SUM(l.credit), 0)

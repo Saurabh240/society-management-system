@@ -15,6 +15,16 @@ public interface UnitOwnerRepository extends JpaRepository<UnitOwner, Long> {
 
     boolean existsByUnitIdAndOwnerId(Long unitId, Long ownerId);
 
+    /** A unit is "Active" when it has at least one current owner. */
+    @Query("SELECT uo FROM UnitOwner uo JOIN FETCH uo.owner WHERE uo.unit.id = :unitId AND uo.isActive = true")
+    List<UnitOwner> findActiveByUnitId(@Param("unitId") Long unitId);
+
+    @Query("SELECT COUNT(uo) > 0 FROM UnitOwner uo WHERE uo.unit.id = :unitId AND uo.isActive = true")
+    boolean unitHasActiveOwner(@Param("unitId") Long unitId);
+
+    @Query("SELECT COUNT(uo) > 0 FROM UnitOwner uo WHERE uo.unit.id = :unitId")
+    boolean unitHasAnyOwner(@Param("unitId") Long unitId);
+
     Optional<UnitOwner> findByUnitIdAndOwnerId(Long unitId, Long ownerId);
 
     // Used when deleting an owner — fetch all links to check/clean up
@@ -27,7 +37,6 @@ public interface UnitOwnerRepository extends JpaRepository<UnitOwner, Long> {
         JOIN FETCH u.association
         WHERE uo.unit.id = :unitId
         AND uo.owner.id = :ownerId
-        AND uo.isActive = true
     """)
     Optional<UnitOwner> findActiveWithUnitAndAssociation(
             @Param("unitId") Long unitId,

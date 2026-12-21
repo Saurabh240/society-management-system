@@ -5,7 +5,8 @@ import { toast } from "react-toastify";
 import Card from "@/components/ui/Card";
 import Button from "@/components/ui/Button";
 import { getUnitById } from "../unitApi";
-import { createUnitInvoice, getCoaAccounts } from "../unitLedgerApi";
+import { createUnitInvoice, updateInvoice, getInvoiceDetail, getCoaAccounts } from "../unitLedgerApi";
+import InvoiceCreatedDialog from "../components/InvoiceCreatedDialog";
 
 const todayISO = () => {
   const d = new Date();
@@ -26,7 +27,9 @@ const extractError = (err) =>
   "An unexpected error occurred";
 
 export default function CreateInvoicePage() {
-  const { associationId, unitId } = useParams();
+  const { associationId, unitId, invoiceId } = useParams();
+  const isEdit = Boolean(invoiceId);
+  const [detail, setDetail] = useState(null);
   const navigate = useNavigate();
 
   const [unit, setUnit]               = useState(null);
@@ -37,7 +40,7 @@ export default function CreateInvoicePage() {
   const [accountsLoading, setAccountsLoading]   = useState(true);
 
   const [invoiceDate, setInvoiceDate] = useState(todayISO());
-  const [dueDate, setDueDate]         = useState("");
+  const [dueDate, setDueDate]         = useState(todayISO());
   const [lineItems, setLineItems]     = useState([blankLineItem()]);
   const [notes, setNotes]             = useState("");
   const [submitting, setSubmitting]   = useState(false);
@@ -84,6 +87,31 @@ export default function CreateInvoicePage() {
     })();
     return () => { cancelled = true; };
   }, []);
+
+  // Edit mode: load the invoice and pre-fill the form
+  useEffect(() => {
+    if (!isEdit) return;
+    let cancelled = false;
+    getInvoiceDetail(unitId, invoiceId)
+      .then((d) => {
+        if (cancelled) return;
+        setDetail(d);
+        setInvoiceDate(String(d.invoiceDate).slice(0, 10));
+        setDueDate(String(d.dueDate).slice(0, 10));
+        setNotes(d.notes || "");
+        setLineItems(d.lineItems.map((l) => ({
+          _key: crypto.randomUUID(),
+          description: l.description,
+          incomeAccountId: String(l.incomeAccountId),
+          amount: String(l.amount),
+        })));
+      })
+      .catch((err) => {
+        toast.error(extractError(err));
+        navigate(ledgerPath);
+      });
+    return () => { cancelled = true; };
+  }, [isEdit, unitId, invoiceId, navigate, ledgerPath]);
 
   const addLineItem = () => setLineItems((prev) => [...prev, blankLineItem()]);
 
@@ -133,12 +161,19 @@ export default function CreateInvoicePage() {
 
     setSubmitting(true);
     try {
+      if (isEdit) {
+        await updateInvoice(unitId, invoiceId, payload);
+        toast.success("Invoice updated");
+        navigate(ledgerPath);
+        return;
+      }
       const res = await createUnitInvoice(unitId, payload);
       const created = res.data?.data;
       toast.success(
         `Invoice${created?.id ? ` #${created.id}` : ""} created — $${Number(created?.totalAmount ?? totalAmount).toFixed(2)}`
       );
-      navigate(ledgerPath);
+      if (created?.id) setCreatedId(created.id);
+      else navigate(ledgerPath);
     } catch (err) {
       toast.error(extractError(err));
     } finally {
@@ -147,6 +182,7 @@ export default function CreateInvoicePage() {
   };
 
   const handleCancel = () => navigate(ledgerPath);
+  const [createdId, setCreatedId] = useState(null);
 
   const fullAddress = unit
     ? [unit.street, unit.city, unit.state, unit.zipCode].filter(Boolean).join(", ")
@@ -165,7 +201,7 @@ export default function CreateInvoicePage() {
       </button>
 
       <h1 className="text-3xl font-bold mb-8">
-        Create Invoice{unit ? ` - Unit ${unit.unitNumber}` : ""}
+        {isEdit ? "Edit Invoice" : "Create Invoice"}{unit ? ` - Unit ${unit.unitNumber}` : ""}
       </h1>
 
       {/* Unit Information */}
@@ -317,6 +353,25 @@ export default function CreateInvoicePage() {
             </div>
           </div>
 
+          {/* Invoice summary (edit mode) */}
+          {isEdit && detail && (() => {
+            const credit = Number(detail.creditBefore || 0);
+            const balanceAfter = Math.max(0, totalAmount - Math.min(credit, totalAmount));
+            return (
+              <div className="mb-8 bg-gray-50 border border-gray-200 rounded-lg p-4 text-sm space-y-2">
+                <h3 className="text-base font-semibold text-gray-900 mb-1">Invoice Summary</h3>
+                <div className="flex justify-between"><span className="text-gray-600">Prior charges</span><span>${Number(detail.earlierCharges || 0).toFixed(2)}</span></div>
+                <div className="flex justify-between"><span className="text-gray-600">Prior payments</span><span>-${Number(detail.paymentsReceived || 0).toFixed(2)}</span></div>
+                <div className="flex justify-between"><span className="text-gray-600">Available credit</span><span>${credit.toFixed(2)}</span></div>
+                <div className="flex justify-between"><span className="text-gray-600">This invoice</span><span>${totalAmount.toFixed(2)}</span></div>
+                <div className="flex justify-between font-semibold border-t border-gray-200 pt-2"><span>Balance after invoice</span><span>${balanceAfter.toFixed(2)}</span></div>
+                {credit > 0 && (
+                  <p className="text-xs text-gray-500 pt-1">${Math.min(credit, totalAmount).toFixed(2)} in existing payments or credits will be applied against this invoice.</p>
+                )}
+              </div>
+            );
+          })()}
+
           {/* Notes */}
           <div className="mb-8">
             <label className="block text-sm font-medium text-gray-700 mb-2">
@@ -338,12 +393,15 @@ export default function CreateInvoicePage() {
               Cancel
             </Button>
             <Button variant="primary" onClick={handleSubmit} disabled={submitting || accountsLoading}>
-              {submitting ? "Creating…" : "Create Invoice"}
+              {submitting ? (isEdit ? "Saving…" : "Creating…") : (isEdit ? "Save Invoice" : "Create Invoice")}
             </Button>
           </div>
 
         </Card.Content>
       </Card>
+      {createdId && (
+        <InvoiceCreatedDialog unitId={unitId} invoiceId={createdId} onClose={() => navigate(ledgerPath)} />
+      )}
     </div>
   );
 }

@@ -45,6 +45,8 @@ public class UnitInvoiceService {
     private final JournalService           journalService;
     private final BankingRepository        bankingRepository;
     private final BankingService           bankingService;
+    private final InvoiceSummaryService    summaryService;
+    private final com.gstech.saas.associations.association.repository.AssociationRepository associationRepository;
 
     private static final String AR_ACCOUNT_CODE = "1100";
 
@@ -101,15 +103,16 @@ public class UnitInvoiceService {
                     unit.getId()));
         }
 
-        journalService.create(new CreateJournalRequest(
+        Long journalId = journalService.create(new CreateJournalRequest(
                 request.invoiceDate(),
                 unit.getAssociation().getId(),
                 "Invoice - Unit " + unit.getUnitNumber(),
                 null,
                 lines
-        ));
+        )).id();
 
         Invoice invoice = Invoice.builder()
+                .journalId(journalId)
                 .unitId(unit.getId())
                 .associationId(unit.getAssociation().getId())
                 .invoiceDate(request.invoiceDate())
@@ -155,6 +158,165 @@ public class UnitInvoiceService {
                                 unitRepository.findById(inv.getUnitId())
                                         .map(Unit::getUnitNumber).orElse("")))
                 .toList();
+    }
+
+    /* ── View / edit / delete one invoice ──────────────────────────────────── */
+
+    @Transactional
+    public InvoiceDetailResponse detail(Long unitId, Long invoiceId) {
+        Long tenantId = TenantContext.get();
+        Invoice inv = findInvoiceForUnit(unitId, invoiceId, tenantId);
+        Unit unit = unitRepository.findByIdAndTenantId(unitId, tenantId)
+                .orElseThrow(() -> new EntityNotFoundException("Unit not found: " + unitId));
+        var assoc = associationRepository.findById(unit.getAssociation().getId()).orElse(null);
+        InvoiceSummaryService.Summary sum = summaryService.compute(inv);
+        String address = java.util.stream.Stream.of(unit.getStreet(), unit.getCity(), unit.getState(), unit.getZipCode())
+                .filter(s -> s != null && !s.isBlank()).collect(java.util.stream.Collectors.joining(", "));
+        boolean untouched = inv.getAmountPaid() == null || inv.getAmountPaid().signum() == 0;
+        return new InvoiceDetailResponse(
+                inv.getId(), InvoiceNumber.of(inv), unitId, unit.getUnitNumber(),
+                unit.getAssociation().getId(), assoc == null ? null : assoc.getName(), address,
+                inv.getInvoiceDate(), inv.getDueDate(), inv.getTotalAmount(),
+                inv.getAmountPaid() == null ? BigDecimal.ZERO : inv.getAmountPaid(),
+                inv.getStatus(), inv.getNotes(),
+                inv.getLineItems().stream().map(l -> new InvoiceLineItemResponse(
+                        l.getId(), l.getDescription(), l.getIncomeAccountId(), l.getIncomeAccountName(), l.getAmount())).toList(),
+                sum.earlierCharges(), sum.paymentsReceived(), sum.creditBefore(), sum.balanceDue(),
+                untouched && inv.getJournalId() != null);
+    }
+
+    /**
+     * Edit an invoice: the old charge is removed from the ledger and re-posted with the
+     * new lines / date, and the unit balance is adjusted by the difference.
+     * Not allowed once a payment has been applied to the invoice.
+     */
+    @Transactional
+    public InvoiceResponse update(Long unitId, Long invoiceId, CreateInvoiceRequest request) {
+        Long tenantId = TenantContext.get();
+        Invoice inv = findInvoiceForUnit(unitId, invoiceId, tenantId);
+        requireUntouched(inv, "edited");
+        Unit unit = unitRepository.findByIdAndTenantId(unitId, tenantId)
+                .orElseThrow(() -> new EntityNotFoundException("Unit not found: " + unitId));
+
+        BigDecimal total = request.lineItems().stream()
+                .map(InvoiceLineItemRequest::amount).reduce(BigDecimal.ZERO, BigDecimal::add);
+        if (total.compareTo(BigDecimal.ZERO) <= 0) {
+            throw new IllegalArgumentException("Invoice total must be greater than zero");
+        }
+        List<Coa> incomeAccounts = new ArrayList<>();
+        for (InvoiceLineItemRequest item : request.lineItems()) {
+            Coa account = coaRepository.findByIdAndTenantId(item.incomeAccountId(), tenantId)
+                    .orElseThrow(() -> new EntityNotFoundException("Account not found: " + item.incomeAccountId()));
+            if (account.getAccountType() != AccountType.INCOME) {
+                throw new IllegalArgumentException("Account '" + account.getAccountName() + "' must be type INCOME");
+            }
+            incomeAccounts.add(account);
+        }
+
+        journalService.delete(inv.getJournalId());
+
+        Coa arAccount = resolveArAccount(tenantId);
+        List<JournalLineRequest> lines = new ArrayList<>();
+        lines.add(new JournalLineRequest(arAccount.getId(), "Invoice - Unit " + unit.getUnitNumber(),
+                total, BigDecimal.ZERO, LedgerSourceType.INVOICE_CHARGE, LineBasis.ACCRUAL, unit.getId()));
+        for (InvoiceLineItemRequest item : request.lineItems()) {
+            lines.add(new JournalLineRequest(item.incomeAccountId(), item.description(),
+                    BigDecimal.ZERO, item.amount(), LedgerSourceType.INVOICE_CHARGE, LineBasis.ACCRUAL, unit.getId()));
+        }
+        Long journalId = journalService.create(new CreateJournalRequest(
+                request.invoiceDate(), unit.getAssociation().getId(),
+                "Invoice - Unit " + unit.getUnitNumber(), null, lines)).id();
+
+        BigDecimal oldTotal = inv.getTotalAmount();
+        inv.setJournalId(journalId);
+        inv.setInvoiceDate(request.invoiceDate());
+        inv.setDueDate(request.dueDate());
+        inv.setNotes(request.notes());
+        inv.setTotalAmount(total);
+        inv.getLineItems().clear();
+        for (int i = 0; i < request.lineItems().size(); i++) {
+            InvoiceLineItemRequest item = request.lineItems().get(i);
+            inv.getLineItems().add(InvoiceLineItem.builder()
+                    .invoice(inv).description(item.description())
+                    .incomeAccountId(item.incomeAccountId())
+                    .incomeAccountName(incomeAccounts.get(i).getAccountName())
+                    .amount(item.amount()).build());
+        }
+        Invoice saved = invoiceRepository.save(inv);
+
+        unit.setBalance(unit.getBalance().subtract(oldTotal).add(total));
+        unitRepository.save(unit);
+        log.info("Invoice updated: id={}, unitId={}, total={}", invoiceId, unitId, total);
+        return toResponse(saved, unit.getUnitNumber());
+    }
+
+    /** Delete an invoice and take its charge out of the unit ledger. Not allowed once a payment was applied. */
+    @Transactional
+    public void delete(Long unitId, Long invoiceId) {
+        Long tenantId = TenantContext.get();
+        Invoice inv = findInvoiceForUnit(unitId, invoiceId, tenantId);
+        requireUntouched(inv, "deleted");
+        Unit unit = unitRepository.findByIdAndTenantId(unitId, tenantId)
+                .orElseThrow(() -> new EntityNotFoundException("Unit not found: " + unitId));
+        journalService.delete(inv.getJournalId());
+        unit.setBalance(unit.getBalance().subtract(inv.getTotalAmount()));
+        unitRepository.save(unit);
+        invoiceRepository.delete(inv);
+        log.info("Invoice deleted: id={}, unitId={}", invoiceId, unitId);
+    }
+
+    /**
+     * Edit a payment (amount, date, bank, memo): the old payment is reversed out of the
+     * ledger, the invoice and the unit balance, then the new one is applied.
+     */
+    @Transactional
+    public InvoicePaymentResponse updatePayment(Long unitId, Long paymentId, @Valid RecordInvoicePaymentRequest request) {
+        Long tenantId = TenantContext.get();
+        InvoicePayment old = invoicePaymentRepository.findById(paymentId)
+                .filter(p -> tenantId.equals(p.getTenantId()))
+                .orElseThrow(() -> new EntityNotFoundException("Payment not found: " + paymentId));
+        if (old.getJournalId() == null) {
+            throw new IllegalStateException("This payment was recorded before payments could be edited. "
+                    + "It cannot be changed here.");
+        }
+        Invoice invoice = findInvoiceForUnit(unitId, old.getInvoiceId(), tenantId);
+        Unit unit = unitRepository.findByIdAndTenantId(unitId, tenantId)
+                .orElseThrow(() -> new EntityNotFoundException("Unit not found: " + unitId));
+
+        // reverse the old payment
+        journalService.delete(old.getJournalId());
+        invoice.setAmountPaid(invoice.getAmountPaid().subtract(old.getAmount()));
+        invoice.setStatus(invoice.getAmountPaid().signum() == 0 ? InvoiceStatus.UNPAID : InvoiceStatus.PARTIALLY_PAID);
+        unit.setBalance(unit.getBalance().add(old.getAmount()));
+        unitRepository.save(unit);
+        invoicePaymentRepository.delete(old);
+        invoicePaymentRepository.flush();
+
+        BigDecimal remaining = invoice.getTotalAmount().subtract(invoice.getAmountPaid());
+        if (request.amount().compareTo(remaining) > 0) {
+            throw new IllegalArgumentException(
+                    "Payment amount " + request.amount() + " exceeds remaining balance " + remaining);
+        }
+        InvoicePayment fresh = applyPayment(invoice, request.amount(), request.paymentDate(),
+                request.bankAccountId(), request.memo(), null, tenantId);
+        return toResponse(fresh);
+    }
+
+    private Invoice findInvoiceForUnit(Long unitId, Long invoiceId, Long tenantId) {
+        Invoice inv = findInvoiceForTenant(invoiceId, tenantId);
+        if (!inv.getUnitId().equals(unitId)) throw new EntityNotFoundException("Invoice not found: " + invoiceId);
+        return inv;
+    }
+
+    private void requireUntouched(Invoice inv, String verb) {
+        if (inv.getJournalId() == null) {
+            throw new IllegalStateException("This invoice was created before invoices could be " + verb
+                    + " from the ledger. Please contact support.");
+        }
+        if (inv.getAmountPaid() != null && inv.getAmountPaid().signum() > 0) {
+            throw new IllegalStateException("This invoice already has a payment applied and cannot be " + verb
+                    + ". Edit or remove the payment first.");
+        }
     }
 
     /* ── Payments ──────────────────────────────────────────────────────────── */
@@ -273,6 +435,10 @@ public class UnitInvoiceService {
                 .orElseThrow(() -> new EntityNotFoundException(
                         "Bank account not found with id: " + bankAccountId));
 
+        if (Boolean.FALSE.equals(bankAccount.getActive())) {
+            throw new IllegalStateException("Bank account '" + bankAccount.getBankAccountName()
+                    + "' is inactive. Reactivate it before recording transactions.");
+        }
         Long cashCoaId = bankAccount.getCoaAccountId();
         if (cashCoaId == null) {
             throw new EntityNotFoundException(
@@ -334,15 +500,16 @@ public class UnitInvoiceService {
 
         // The 4th constructor argument is attachmentPath — the memo used to be
         // passed there by mistake.
-        journalService.create(new CreateJournalRequest(
+        Long paymentJournalId = journalService.create(new CreateJournalRequest(
                 paymentDate,
                 invoice.getAssociationId(),
                 joinNonBlank("Invoice Payment: #" + invoice.getId(), memo),
                 null,
                 lines
-        ));
+        )).id();
 
         InvoicePayment payment = new InvoicePayment();
+        payment.setJournalId(paymentJournalId);
         payment.setInvoiceId(invoice.getId());
         payment.setAmount(amount);
         payment.setPaymentDate(paymentDate);

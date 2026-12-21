@@ -43,8 +43,8 @@ public class PlatformUserService {
 
     @Transactional
     public UserDto createUser(UserRequest req) {
-        String email = req.email().trim();
-        if (users.findFirstByEmail(email).isPresent()) {
+        String email = req.email().trim().toLowerCase();
+        if (users.findFirstByEmailIgnoreCase(email).isPresent()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "A user with this email already exists.");
         }
         PlatformRole role = roles.findById(req.roleId())

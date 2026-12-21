@@ -37,10 +37,24 @@ const OwnershipAccountList = () => {
 
   useEffect(() => { fetchAll(); }, [fetchAll]);
 
+  const [sort, setSort] = useState({ field: "name", dir: "asc" });
+  const onSort = (field) => {
+    setSort((s) => ({ field, dir: s.field === field && s.dir === "asc" ? "desc" : "asc" }));
+    setCurrentPage(1);
+  };
+
   // Filter logic
-  const filtered = selectedAssoc
+  const base = selectedAssoc
     ? allOwners.filter((o) => o.associationName === selectedAssoc)
     : allOwners;
+
+  const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
+  const filtered = [...base].sort((a, b) => {
+    const va = sort.field === "unit" ? String(a.unitNumber ?? "") : `${a.firstName ?? ""} ${a.lastName ?? ""}`;
+    const vb = sort.field === "unit" ? String(b.unitNumber ?? "") : `${b.firstName ?? ""} ${b.lastName ?? ""}`;
+    const c = collator.compare(va, vb);
+    return sort.dir === "asc" ? c : -c;
+  });
 
   const totalPages = Math.ceil(filtered.length / PAGE_SIZE);
   const paginated  = filtered.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
@@ -107,7 +121,7 @@ const OwnershipAccountList = () => {
           </div>
         ) : (
           <>
-            <OwnershipAccountTable accounts={paginated} onDeleted={handleDeleted} />
+            <OwnershipAccountTable accounts={paginated} onDeleted={handleDeleted} sort={sort} onSort={onSort} />
 
             {/* Pagination */}
             {totalPages > 1 && (

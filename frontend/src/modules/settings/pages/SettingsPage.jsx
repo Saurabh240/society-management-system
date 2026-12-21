@@ -24,7 +24,7 @@ const SettingsPage = () => {
               className={({ isActive }) =>
                 `px-4 sm:px-1 sm:mr-8 pb-3 text-sm font-medium border-b-2 whitespace-nowrap ${
                   isActive
-                    ? "border-var(--color-primary) text-var(--color-primary)"
+                    ? "border-[var(--color-primary)] text-[var(--color-primary)]"
                     : "border-transparent text-gray-500"
                 }`
               }

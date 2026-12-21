@@ -12,6 +12,20 @@ export const updateAccountInfo = async (data) => {
   return res.data?.data ?? res.data;
 };
 
+export const getMyProfile = async () => {
+  const res = await httpClient.get("/users/me");
+  return res.data?.data ?? res.data;
+};
+
+export const updateMyProfile = async (data) => {
+  const res = await httpClient.put("/users/me", data);
+  return res.data?.data ?? res.data;
+};
+
+export const changeMyPassword = async (data) => {
+  await httpClient.post("/users/me/password", data);
+};
+
 /* ── USERS ───────────────────────────────────────────────────────────────── */
 
 export const getUsers = async () => {
@@ -42,9 +56,37 @@ export const getRoles = async () => {
   return Array.isArray(res.data) ? res.data : (res.data?.data ?? []);
 };
 
+export const listTenantRoles = async () => {
+  const res = await httpClient.get("/api/v1/tenant-roles");
+  return res.data?.data ?? res.data ?? [];
+};
+
+export const createTenantRole = async (data) => {
+  const res = await httpClient.post("/api/v1/tenant-roles", data);
+  return res.data?.data ?? res.data;
+};
+
+export const updateTenantRole = async (id, data) => {
+  const res = await httpClient.put(`/api/v1/tenant-roles/${id}`, data);
+  return res.data?.data ?? res.data;
+};
+
+export const deleteTenantRole = async (id) => {
+  await httpClient.delete(`/api/v1/tenant-roles/${id}`);
+};
+
 /* ── BILLING ─────────────────────────────────────────────────────────────── */
 
 export const getBillingInfo = async () => {
   const res = await httpClient.get("/subscription");
   return res.data;
+};
+export const getBillingHistory = async () => {
+  const res = await httpClient.get("/api/v1/plan/billing-history");
+  return res.data?.data ?? res.data;
+};
+
+export const cancelSubscription = async () => {
+  const res = await httpClient.post("/api/v1/plan/cancel");
+  return res.data?.data ?? res.data;
 };

@@ -26,7 +26,7 @@ public class StartupRunner implements CommandLineRunner {
     @Override
     public void run(String... args) {
 
-        if (userRepository.existsByEmailAndTenantId(adminEmail, 0L)) {
+        if (userRepository.existsByEmailIgnoreCaseAndTenantId(adminEmail, 0L)) {
             return;
         }
 

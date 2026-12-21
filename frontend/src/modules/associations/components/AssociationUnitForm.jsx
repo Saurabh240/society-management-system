@@ -1,7 +1,9 @@
 
 
 import { useState, useEffect } from "react";
+import PhoneInput from "@/components/ui/PhoneInput";
 import { useNavigate } from "react-router-dom";
+import BalanceTypeToggle from "./BalanceTypeToggle";
 import Card from '@/components/ui/Card';
 import Input from '@/components/ui/Input'; 
 import Select from '@/components/ui/Select';
@@ -20,8 +22,9 @@ export default function AssociationUnitForm({ onSubmit, initialData = {}, errors
     city: initialData.city || "",
     state: initialData.state || "",
     zipCode: initialData.zipCode || "",
-    occupancyStatus: initialData.occupancyStatus || "", 
+    occupancyStatus: initialData.occupancyStatus || "OWNER_OCCUPIED",
     balance: initialData.balance || 0,
+  balanceType: "DEBIT",
     renterFirstName: initialData.renterFirstName || "",
   renterLastName: initialData.renterLastName || "",
   renterEmail: initialData.renterEmail || "",
@@ -128,8 +131,9 @@ export default function AssociationUnitForm({ onSubmit, initialData = {}, errors
                 error={errors.occupancyStatus}
               />
 
+                 <BalanceTypeToggle value={form.balanceType} onChange={(v) => setForm((p) => ({ ...p, balanceType: v }))} />
                  <Input
-                label="Opening Balance"
+                label="Opening Balance Amount"
                 name="balance"
                 type="number"
                 value={form.balance}
@@ -177,7 +181,7 @@ export default function AssociationUnitForm({ onSubmit, initialData = {}, errors
         onChange={handleChange}
       />
 
-      <Input
+      <PhoneInput
         label="Phone"
         name="renterPhone"
         value={form.renterPhone}

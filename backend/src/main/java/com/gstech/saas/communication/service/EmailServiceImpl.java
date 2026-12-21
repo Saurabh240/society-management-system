@@ -31,6 +31,9 @@ public class EmailServiceImpl implements EmailService {
     private final CommunicationPublisher publisher;
     private final DeliveryStatusService deliveryStatusService;
 
+    @org.springframework.beans.factory.annotation.Value("${communication.mailjet.from-email}")
+    private String defaultFromEmail;
+
 
     /**
      * Send or schedule an email.
@@ -51,6 +54,7 @@ public class EmailServiceImpl implements EmailService {
                 .body(request.getBody())
                 .status(status)
                 .templateId(request.getTemplateId())
+                .fromEmail(request.getFromEmail() == null || request.getFromEmail().isBlank() ? null : request.getFromEmail().trim())
                 .scheduledAt(request.getScheduledAt())
                 .sentAt(status == MessageStatus.SENT ? Instant.now() : null)
                 .recipientLabel(request.getRecipient().getType() != null ? request.getRecipient().getType().name() : "ALL_OWNERS").build();
@@ -111,7 +115,8 @@ public class EmailServiceImpl implements EmailService {
                 .createdAt(message.getCreatedAt())
                 .status(message.getStatus())
                 .channel(message.getType())
-                .templateId(message.getTemplateId());
+                .templateId(message.getTemplateId())
+                .fromEmail(message.getFromEmail() != null ? message.getFromEmail() : defaultFromEmail);
 
         // Include delivery status summary for sent/scheduled messages
         if (message.getStatus() == MessageStatus.SENT || message.getStatus() == MessageStatus.SCHEDULED) {

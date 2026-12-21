@@ -1,6 +1,7 @@
 package com.gstech.saas.platform.subscription.service;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.gstech.saas.platform.subscription.dto.BillingHistoryResponse;
 import com.gstech.saas.platform.subscription.dto.CheckoutRequest;
 import com.gstech.saas.platform.subscription.dto.CheckoutResponse;
 import com.gstech.saas.platform.subscription.model.PlanPricing;
@@ -74,6 +75,63 @@ public class BillingService {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "This checkout does not belong to your account.");
         }
         applyCompletedSession(session);
+    }
+
+    /** Card on file + invoice / payment history for the Billing tab. Empty when nothing was billed yet. */
+    public BillingHistoryResponse history() {
+        Long tenantId = TenantContext.get();
+        Subscription sub = subscriptions.findByTenant(tenantId);
+        boolean hasCustomer = sub != null && sub.getStripeCustomerId() != null && !sub.getStripeCustomerId().isBlank();
+        boolean cancellable = sub != null && sub.getStripeSubscriptionId() != null && !sub.getStripeSubscriptionId().isBlank();
+        if (!stripe.isConfigured() || !hasCustomer) {
+            return new BillingHistoryResponse(stripe.isConfigured(), null, cancellable, java.util.List.of(), 0);
+        }
+        BillingHistoryResponse.Card card = null;
+        java.util.List<BillingHistoryResponse.InvoiceRow> rows = new java.util.ArrayList<>();
+        double paid = 0;
+        try {
+            JsonNode c = stripe.firstCard(sub.getStripeCustomerId());
+            if (!c.isMissingNode() && !c.isNull() && c.has("last4")) {
+                card = new BillingHistoryResponse.Card(c.path("brand").asText(""), c.path("last4").asText(""));
+            }
+            for (JsonNode inv : stripe.listInvoices(sub.getStripeCustomerId()).path("data")) {
+                JsonNode line = inv.path("lines").path("data").path(0);
+                double amount = inv.path("total").asLong(0) / 100.0;
+                String status = inv.path("status").asText("");
+                if ("paid".equals(status)) paid += inv.path("amount_paid").asLong(0) / 100.0;
+                long paidAt = inv.path("status_transitions").path("paid_at").asLong(0);
+                rows.add(new BillingHistoryResponse.InvoiceRow(
+                        inv.path("number").asText(inv.path("id").asText("")),
+                        day(line.path("period").path("start").asLong(0)),
+                        day(line.path("period").path("end").asLong(0)),
+                        day(inv.path("created").asLong(0)),
+                        line.has("quantity") ? line.path("quantity").asInt() : null,
+                        amount, status,
+                        inv.path("invoice_pdf").asText(inv.path("hosted_invoice_url").asText(null)),
+                        inv.path("payment_intent").asText(inv.path("id").asText("")),
+                        paidAt > 0 ? day(paidAt) : null));
+            }
+        } catch (Exception e) {
+            log.warn("Could not load billing history for tenant {}: {}", tenantId, e.getMessage());
+        }
+        return new BillingHistoryResponse(true, card, cancellable, rows, paid);
+    }
+
+    private static String day(long epochSeconds) {
+        return epochSeconds <= 0 ? null
+                : java.time.Instant.ofEpochSecond(epochSeconds).atZone(java.time.ZoneOffset.UTC).toLocalDate().toString();
+    }
+
+    /** Cancels the paid subscription at the provider and returns the account to the Free plan. */
+    public void cancelSubscription() {
+        Long tenantId = TenantContext.get();
+        Subscription sub = subscriptions.findByTenant(tenantId);
+        if (sub == null || sub.getStripeSubscriptionId() == null || sub.getStripeSubscriptionId().isBlank()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "There is no paid subscription to cancel.");
+        }
+        String subId = sub.getStripeSubscriptionId();
+        stripe.cancelSubscription(subId);
+        subscriptions.revertToFree(subId);
     }
 
     public void handleWebhook(String payload, String signature) {

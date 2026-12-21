@@ -130,7 +130,7 @@ export default function DelinquencyReportPage() {
         <div className="flex gap-3 justify-end">
           <button onClick={() => navigate(-1)} className="px-4 py-2 text-sm border border-gray-300 rounded-md text-gray-600 hover:bg-gray-50">Cancel</button>
           <button onClick={() => window.print()} className="px-4 py-2 text-sm border border-gray-300 rounded-md text-gray-600 hover:bg-gray-50">Print / Save PDF</button>
-          <button onClick={handleGenerate} disabled={loading} className="px-4 py-2 text-sm bg-gray-900 text-white rounded-md hover:bg-gray-800 disabled:opacity-50">
+          <button onClick={handleGenerate} disabled={loading} className="px-4 py-2 text-sm bg-[var(--color-primary)] text-white rounded-md hover:bg-[var(--color-primary-hover)] disabled:opacity-50">
             {loading ? "Generating…" : "Generate Report"}
           </button>
         </div>

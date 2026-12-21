@@ -68,6 +68,21 @@ public class PlanController {
         if (!ok) throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only an account admin can change the plan.");
     }
 
+    @Operation(summary = "Card on file, invoices and payments of this account's subscription")
+    @GetMapping("/billing-history")
+    public ResponseEntity<ApiResponse<com.gstech.saas.platform.subscription.dto.BillingHistoryResponse>> billingHistory() {
+        requireTenantAdmin();
+        return ResponseEntity.ok(ApiResponse.success(billingService.history()));
+    }
+
+    @Operation(summary = "Cancel the paid subscription (returns the account to the Free plan)")
+    @PostMapping("/cancel")
+    public ResponseEntity<ApiResponse<PlanStatusResponse>> cancel() {
+        requireTenantAdmin();
+        billingService.cancelSubscription();
+        return ResponseEntity.ok(ApiResponse.success(subscriptionService.getPlanStatus()));
+    }
+
     @Operation(summary = "Select a subscription plan",
             description = "Called once after first login. Sets plan to FREE or STANDARD.")
     @PostMapping("/select")

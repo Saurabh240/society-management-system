@@ -31,7 +31,7 @@ function Content() {
               type="button"
               onClick={() => setParams({ tab: t.id }, { replace: true })}
               className={`px-4 py-3 text-xs border-b-2 -mb-px transition ${
-                tab === t.id ? "border-neutral-900 text-neutral-900" : "border-transparent text-neutral-600 hover:text-neutral-900"
+                tab === t.id ? "border-[var(--color-primary)] text-[var(--color-primary)]" : "border-transparent text-neutral-600 hover:text-neutral-900"
               }`}
             >
               {t.label}

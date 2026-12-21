@@ -1,7 +1,10 @@
 package com.gstech.saas.associations.owner.enums;
 
 public enum BoardDesignation {
-    CHAIRMAN,
+    BOARD_MEMBER,
+    PRESIDENT,
+    VICE_PRESIDENT,
     SECRETARY,
-    PRESIDENT
+    TREASURER,
+    CHAIRMAN // legacy value, kept so existing rows still load
 }

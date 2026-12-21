@@ -73,6 +73,18 @@ public class JournalService {
         return toResponse(saved);
     }
 
+    /** Removes a journal entry together with its lines and ledger rows (used when an invoice / payment is deleted or re-posted). */
+    public void delete(Long journalId) {
+        if (journalId == null) return;
+        Long tenantId = TenantContext.get();
+        journalRepository.findById(journalId)
+                .filter(j -> tenantId.equals(j.getTenantId()))
+                .ifPresent(j -> {
+                    ledgerRepository.deleteByJournal(tenantId, journalId);
+                    journalRepository.delete(journalRepository.findById(journalId).orElse(j));
+                });
+    }
+
     public Page<JournalResponse> list(
             Long associationId,
             LocalDate from,

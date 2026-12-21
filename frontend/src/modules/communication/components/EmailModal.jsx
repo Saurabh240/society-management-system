@@ -41,6 +41,7 @@ export default function EmailModal({
   const [recipients, setRecipients]                 = useState([]);
   const [template, setTemplate]                     = useState("");
   const [templates, setTemplates]                   = useState([]);
+  const [fromEmail, setFromEmail]                   = useState(email?.fromEmail || "");
   const [subject, setSubject]                       = useState(email?.subject || "");
   const [message, setMessage]                       = useState(email?.body || "");
   const [schedDate, setSchedDate]                   = useState("");
@@ -142,6 +143,7 @@ export default function EmailModal({
       // MailjetEmailProvider resolves them per-recipient at actual send time.
       const payload = {
         associationId: Number(associationId),
+        fromEmail:     fromEmail.trim() || null,
         subject:       subject.trim(),
         body:          message.trim(),
         channel:       "EMAIL",
@@ -199,7 +201,7 @@ export default function EmailModal({
             </div>
 
             <div className="flex-1 overflow-y-auto px-6 py-5 space-y-5">
-              <Input label="From" defaultValue="admin@example.com" />
+              <Input label="From" type="email" value={fromEmail} onChange={(e) => setFromEmail(e.target.value)} placeholder="Leave blank to use the default sender" />
 
               <div>
                 <label className="block mb-2 text-sm font-medium text-gray-700">

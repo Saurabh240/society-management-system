@@ -54,6 +54,8 @@ export default function AddBankingPage() {
     confirmAccountNumber:  "",
     coaAccountId:          "",
     notes:                 "",
+    balance:               "",
+    openingBalanceDate:    new Date().toLocaleDateString("en-CA"),
     enableCheckPrinting:       false,
     checkStyle:                "STANDARD_TOP",
     startingCheckNumber:       "1001",
@@ -198,6 +200,7 @@ export default function AddBankingPage() {
           changeAccountNumber: false,
         }),
         accountNotes:               form.notes,
+        ...(!isEdit && form.balance !== "" && { balance: Number(form.balance), openingBalanceDate: form.openingBalanceDate }),
         checkPrintingEnabled:       form.enableCheckPrinting,
         checkStyle:                 form.checkStyle,
         startingCheckNumber:        form.startingCheckNumber,
@@ -412,6 +415,13 @@ export default function AddBankingPage() {
                       </div>
                   )}
                 </div>
+
+                {!isEdit && (
+                  <>
+                    <Input label="Opening Balance" type="number" name="balance" min="0" step="0.01" placeholder="0.00" value={form.balance} onChange={handleChange} />
+                    <Input label="Opening Balance Date" type="date" name="openingBalanceDate" value={form.openingBalanceDate} onChange={handleChange} helperText="Used as the date of the opening balance transaction." />
+                  </>
+                )}
 
                 <div className="md:col-span-2">
                   <label className="block mb-2 text-sm font-medium text-gray-700">Account Notes</label>

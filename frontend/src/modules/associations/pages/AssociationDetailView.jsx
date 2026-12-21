@@ -11,6 +11,7 @@ import AssociationUnits from "../components/AssociationUnits";
 import AssociationFinancials from "../components/AssociationFinancials";
 import AssociationBoard from "../components/AssociationBoard";
 import AssociationFiles from "../components/AssociationFiles";
+import NotesPanel from "../components/NotesPanel";
 
 export default function AssociationDetailView() {
   const { id } = useParams();
@@ -26,7 +27,7 @@ export default function AssociationDetailView() {
   const [association, setAssociation] = useState(null);
   const [loading, setLoading] = useState(true);
 
-  const tabs = ["Overview", "Units", "Financials", "Board", "Files"];
+  const tabs = ["Overview", "Units", "Financials", "Board", "Notes", "Files"];
 
   const [activeTab, setActiveTab] = useState(
     location.state?.activeTab || "Overview"
@@ -122,8 +123,12 @@ setAssociation({
           <AssociationBoard associationId={id} />
         )}
 
+        {activeTab === "Notes" && (
+          <NotesPanel type="association" id={id} label={association?.name || "this association"} />
+        )}
+
         {activeTab === "Files" && (
-          <AssociationFiles associationId={id} />
+          <AssociationFiles associationId={id} label={association?.name || "this association"} />
         )}
 
       </div>

@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import { formatPhone } from "@/shared/utils/phone";
 import { useNavigate } from "react-router-dom";
 import { Plus, Edit, Trash2, Loader2, MoreVertical, Eye } from "lucide-react";
 import { toast } from "react-toastify";
@@ -156,7 +157,7 @@ export default function MaintenancePage() {
   </td>
   <td className="p-4 text-gray-600 text-sm border-r border-gray-100">
     <div className="font-medium">{vendor.email}</div>
-    <div className="text-gray-400">{vendor.mobilePhone || vendor.workPhone || "No Phone"}</div>
+    <div className="text-gray-400">{formatPhone(vendor.mobilePhone || vendor.workPhone) || "No Phone"}</div>
   </td>
   <td className="p-4 border-r border-gray-100">
     <span className="flex items-center gap-1.5 text-green-600 text-sm font-medium">

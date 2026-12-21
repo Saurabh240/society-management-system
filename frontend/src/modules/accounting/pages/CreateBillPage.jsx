@@ -10,6 +10,7 @@ import Button from "@/components/ui/Button";
 import Card from "@/components/ui/Card";
 import Input from "@/components/ui/Input";
 import Select from "@/components/ui/Select";
+import AttachmentViewer from "@/shared/components/AttachmentViewer";
 
 // APIs
 import { 
@@ -47,12 +48,14 @@ export default function CreateBillPage() {
     associationId: "",
     billNumber: "", 
     issueDate: dayjs().format("YYYY-MM-DD"),
-    dueDate: "",
+    dueDate: dayjs().format("YYYY-MM-DD"),
     memo: "",
     lineItems: [{ description: "", expenseAccountId: "", amount: 0 }],
   });
 
   const [attachments, setAttachments] = useState([]);
+  const [viewing, setViewing] = useState(null);
+  const closeViewer = () => { if (viewing?.url) URL.revokeObjectURL(viewing.url); setViewing(null); };
 
   const loadVendorsList = async () => {
     const vRes = await getVendors();
@@ -541,6 +544,7 @@ const handleSubmit = async (e) => {
                 />
                 <Upload className="text-blue-900 mb-2" size={24} />
                 <p className="text-xs text-gray-500">PDF, JPG, PNG up to 5MB</p>
+              <AttachmentViewer viewing={viewing} onClose={closeViewer} />
               </div>
 
               <div className="mt-4 space-y-2">
@@ -563,16 +567,7 @@ const handleSubmit = async (e) => {
                             const res = await downloadBillAttachment(targetBillId, att.id);
                             const contentType = att.contentType || res.headers["content-type"] || "application/octet-stream";
                             const blob = new Blob([res.data], { type: contentType });
-                            const blobUrl = URL.createObjectURL(blob);
-                            
-                            const link = document.createElement("a");
-                            link.href = blobUrl;
-                            link.download = fileName;
-                            document.body.appendChild(link);
-                            link.click();
-                            document.body.removeChild(link);
-                            URL.revokeObjectURL(blobUrl);
-                            toast.success(`Downloaded ${fileName}`);
+                            setViewing({ name: fileName, type: contentType, url: URL.createObjectURL(blob) });
                             return;
                           }
 
@@ -595,7 +590,7 @@ const handleSubmit = async (e) => {
                       }}
                       className="text-xs text-blue-700 hover:underline font-semibold bg-blue-100 px-2.5 py-1 rounded cursor-pointer flex items-center gap-1"
                     >
-                      <Download size={13} /> View / Download
+                      <Download size={13} /> View
                     </button>
                   </div>
                 ))}
@@ -603,7 +598,8 @@ const handleSubmit = async (e) => {
                   <div key={`new-${i}`} className="flex items-center justify-between bg-white border border-gray-200 rounded-lg p-2 px-3 shadow-sm">
                     <div className="flex items-center gap-2 overflow-hidden">
                       <FileText size={16} className="text-blue-700 shrink-0" />
-                      <span className="text-xs text-gray-600 truncate">{file.name}</span>
+                      <button type="button" className="text-xs text-blue-800 hover:underline truncate"
+                        onClick={() => setViewing({ name: file.name, type: file.type, url: URL.createObjectURL(file) })}>{file.name}</button>
                     </div>
                     <button type="button" onClick={() => setAttachments(attachments.filter((_, idx) => idx !== i))}>
                       <X size={14} className="text-gray-400 hover:text-red-500" />

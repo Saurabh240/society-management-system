@@ -10,5 +10,9 @@ public record UnitLedgerEntryResponse(
         String accountName,
         String transactionType,
         BigDecimal amount,
-        BigDecimal runningBalance
+        BigDecimal runningBalance,
+        Long journalId,
+        Long invoiceId,
+        String invoiceNumber,
+        Long paymentId
 ) {}

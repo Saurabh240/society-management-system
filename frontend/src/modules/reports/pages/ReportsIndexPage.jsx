@@ -36,7 +36,7 @@ export default function ReportsIndexPage() {
           onClick={() => setTab("association")}
           className={`px-4 py-2.5 text-sm font-medium border-b-2 transition -mb-px ${
             tab === "association"
-              ? "border-gray-900 text-gray-900"
+              ? "border-[var(--color-primary)] text-[var(--color-primary)]"
               : "border-transparent text-gray-500 hover:text-gray-700"
           }`}
         >
@@ -46,7 +46,7 @@ export default function ReportsIndexPage() {
           onClick={() => setTab("financial")}
           className={`px-4 py-2.5 text-sm font-medium border-b-2 transition -mb-px ${
             tab === "financial"
-              ? "border-gray-900 text-gray-900"
+              ? "border-[var(--color-primary)] text-[var(--color-primary)]"
               : "border-transparent text-gray-500 hover:text-gray-700"
           }`}
         >

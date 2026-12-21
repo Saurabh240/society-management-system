@@ -1,5 +1,6 @@
 
 import { useState, useEffect } from "react";
+import AttachmentViewer from "@/shared/components/AttachmentViewer";
 import { useNavigate, useParams } from "react-router-dom";
 import { toast } from "react-toastify";
 import ReactSelect from "react-select";
@@ -33,6 +34,7 @@ export default function RecordTransactionPage() {
   const navigate = useNavigate();
   
   const [loading, setLoading] = useState(false);
+  const [viewing, setViewing] = useState(null);
   const [associations, setAssociations] = useState([]);
   const [groupedAccounts, setGroupedAccounts] = useState([]); // Grouped for ReactSelect
   const [bankCoaId, setBankCoaId] = useState(null); 
@@ -249,9 +251,15 @@ export default function RecordTransactionPage() {
               Choose Files
               <input type="file" className="hidden" onChange={(e) => setForm({...form, attachments: e.target.files[0]})} />
             </label>
-            <span className="text-sm text-gray-500">
-              {form.attachments ? form.attachments.name : "No file chosen"}
-            </span>
+            {form.attachments ? (
+              <button type="button" className="text-sm text-blue-800 hover:underline"
+                onClick={() => setViewing({ name: form.attachments.name, type: form.attachments.type, url: URL.createObjectURL(form.attachments) })}>
+                {form.attachments.name}
+              </button>
+            ) : (
+              <span className="text-sm text-gray-500">No file chosen</span>
+            )}
+            <AttachmentViewer viewing={viewing} onClose={() => { if (viewing?.url) URL.revokeObjectURL(viewing.url); setViewing(null); }} />
           </div>
         </div>
 

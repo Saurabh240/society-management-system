@@ -1,4 +1,5 @@
 import axios from "axios";
+import { toast } from "react-toastify";
 import { getAccessToken, setToken, clearStorage } from "../shared/utils/storage";
 import { getViewTenant } from "../platform/admin/viewTenant";
 
@@ -65,6 +66,17 @@ httpClient.interceptors.response.use(
           window.location.href = "/login";
           return Promise.reject(refreshError);
         }
+      }
+
+      // Issue 10: a failed save must always say so on screen, not only turn a field red.
+      // Page-level toasts with the same text are de-duplicated (see main.jsx).
+      const method = (originalRequest?.method || "get").toLowerCase();
+      const status = error.response?.status;
+      if (method !== "get" && status && status !== 401 && !isAuthCall && !originalRequest?.silent) {
+        const d = error.response?.data;
+        const fieldErrors = d?.errors && typeof d.errors === "object" ? Object.values(d.errors).join(", ") : null;
+        const msg = d?.message || d?.error || fieldErrors;
+        if (typeof msg === "string" && msg) toast.error(msg, { toastId: msg });
       }
       return Promise.reject(error);
     }

@@ -24,5 +24,7 @@ public record RecurringTransactionRequest(
         Integer occurrences,
         LocalDate endDate,
         /** Days before the transaction date that it is created (0-90, default 15). */
-        Integer postDaysInAdvance
+        Integer postDaysInAdvance,
+        /** CHARGE: invoice due date = transaction date + this many days (default 0). */
+        Integer paymentDueDays
 ) {}

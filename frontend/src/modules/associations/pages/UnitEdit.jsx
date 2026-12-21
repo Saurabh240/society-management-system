@@ -8,6 +8,7 @@ import { toast } from "react-toastify";
 import Card from "@/components/ui/Card";
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
+import PhoneInput from "@/components/ui/PhoneInput";
 import Select from "@/components/ui/Select";
 import StateSelect, { isValidZipCode } from "@/shared/components/StateSelect";
 
@@ -288,7 +289,7 @@ export default function UnitEdit() {
         onChange={handleChange}
       />
 
-      <Input
+      <PhoneInput
         label="Phone"
         name="renterPhone"
         value={formData.renterPhone}

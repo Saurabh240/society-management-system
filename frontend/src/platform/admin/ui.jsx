@@ -4,7 +4,7 @@ import { X } from "lucide-react";
 
 export const inputCls =
   "w-full border border-neutral-300 rounded-md px-3 py-2 text-sm bg-white text-neutral-900 placeholder:text-neutral-400 " +
-  "focus:outline-none focus:ring-2 focus:ring-neutral-800 disabled:bg-neutral-100 disabled:text-neutral-500";
+  "focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)] disabled:bg-neutral-100 disabled:text-neutral-500";
 
 export function Field({ label, required, hint, children }) {
   return (
@@ -23,7 +23,7 @@ export function Field({ label, required, hint, children }) {
 
 export function PButton({ variant = "dark", className = "", children, ...props }) {
   const styles = {
-    dark: "bg-neutral-900 text-white hover:bg-neutral-700",
+    dark: "bg-[var(--color-primary)] text-white hover:bg-[var(--color-primary-hover)]",
     outline: "bg-white text-neutral-900 border border-neutral-300 hover:bg-neutral-100",
     danger: "bg-red-600 text-white hover:bg-red-700",
   };
@@ -73,7 +73,7 @@ export function Toggle({ checked, onChange, label, disabled }) {
         aria-checked={checked}
         disabled={disabled}
         onClick={() => onChange(!checked)}
-        className={`relative w-11 h-6 rounded-sm transition ${checked ? "bg-neutral-900" : "bg-neutral-300"}`}
+        className={`relative w-11 h-6 rounded-sm transition ${checked ? "bg-[var(--color-primary)]" : "bg-neutral-300"}`}
       >
         <span
           className={`absolute top-1 h-4 w-4 bg-white rounded-sm transition-all ${checked ? "left-6" : "left-1"}`}

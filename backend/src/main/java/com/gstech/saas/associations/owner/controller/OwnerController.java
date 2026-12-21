@@ -82,6 +82,22 @@ public class OwnerController {
         return ResponseEntity.ok(ApiResponse.success(ownerService.getBoardMembersByAssociation(associationId)));
     }
 
+    @GetMapping("/{id}/transaction-status")
+    @Operation(summary = "Whether the owner has transactions (then it can only be replaced, not deleted)")
+    public ResponseEntity<ApiResponse<java.util.Map<String, Boolean>>> transactionStatus(@PathVariable Long id) {
+        return ResponseEntity.ok(ApiResponse.success(ownerService.transactionStatus(id)));
+    }
+
+    @PostMapping("/{id}/replace")
+    @Operation(summary = "Replace an owner on a unit with a new owner")
+    public ResponseEntity<ApiResponse<OwnerListResponseType>> replace(
+            @PathVariable Long id,
+            @RequestBody @Valid OwnerSaveRequest request,
+            @RequestAttribute(HeaderConstant.USER_ID_HEADER_KEY) Long userId) {
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(ApiResponse.success(ownerService.replaceOwner(id, request, userId)));
+    }
+
     @DeleteMapping("/{id}")
     @Operation(summary = "Delete owner")
     public ResponseEntity<ApiResponse<Void>> delete(

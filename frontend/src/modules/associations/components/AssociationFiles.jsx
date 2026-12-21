@@ -1,7 +1,5 @@
-export default function AssociationFiles() {
-  return (
-    <div className="p-10 text-center text-gray-400">
-      Files content coming soon...
-    </div>
-  );
+import FilesPanel from "./FilesPanel";
+
+export default function AssociationFiles({ associationId, label }) {
+  return <FilesPanel type="association" id={associationId} label={label} />;
 }

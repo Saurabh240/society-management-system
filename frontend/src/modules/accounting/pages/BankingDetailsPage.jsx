@@ -8,9 +8,11 @@ import Select from "@/components/ui/Select";
 import Input from "@/components/ui/Input";
 import { toast } from "react-toastify";
 import dayjs from "dayjs";
+import { fmtDate } from "@/shared/utils/dates";
+import { ArrowUp, ArrowDown } from "lucide-react";
 import quarterOfYear from "dayjs/plugin/quarterOfYear";
 
-import { getLedgerStatement, getBankAccountById } from "../api/accountingApi";
+import { getLedgerStatement, getBankAccountById, setBankAccountActive, deleteBankAccount } from "../api/accountingApi";
 
 dayjs.extend(quarterOfYear);
 
@@ -20,6 +22,29 @@ export default function BankingDetailsPage() {
 
   // --- States ---
   const [account, setAccount] = useState(null);
+  const [busy, setBusy] = useState(false);
+
+  const toggleActive = async () => {
+    const next = account?.active === false;
+    if (!next && !window.confirm("Inactivate this bank account? No transactions can be recorded against it until it is reactivated.")) return;
+    setBusy(true);
+    try {
+      const res = await setBankAccountActive(id, next);
+      setAccount(res.data?.data || res.data);
+      toast.success(next ? "Bank account reactivated" : "Bank account inactivated");
+    } catch { /* message shown by the global handler */ } finally { setBusy(false); }
+  };
+
+  const removeAccount = async () => {
+    if (!window.confirm("Delete this bank account? This cannot be undone.")) return;
+    setBusy(true);
+    try {
+      await deleteBankAccount(id);
+      toast.success("Bank account deleted");
+      navigate("/dashboard/accounting/banking");
+    } catch { /* message shown by the global handler */ } finally { setBusy(false); }
+  };
+  const [dateSort, setDateSort] = useState("desc");
   const [loading, setLoading] = useState(false);
   const [transactions, setTransactions] = useState([]);   // newest first, each row has runningBalance
   const [statement, setStatement] = useState({ openingBalance: 0, closingBalance: 0 });
@@ -236,6 +261,23 @@ export default function BankingDetailsPage() {
 
       {/* Account Info */}
       <Card className="p-6 mb-6 bg-white space-y-4">
+        <div className="flex items-start justify-between gap-4">
+          <div>
+            <h2 className="text-lg font-semibold">Bank Account Details</h2>
+            <span className={`inline-block mt-2 px-2.5 py-1 rounded border text-xs font-medium ${account?.active === false ? "bg-gray-100 text-gray-500 border-gray-300" : "bg-green-50 text-green-700 border-green-300"}`}>
+              {account?.active === false ? "Inactive" : "Active"}
+            </span>
+          </div>
+          <div className="flex gap-2">
+            <Button variant="outline" onClick={toggleActive} disabled={busy}>
+              {account?.active === false ? "Activate" : "Inactivate"}
+            </Button>
+            <Button variant="outline" onClick={removeAccount} disabled={busy || account?.hasTransactions}
+                    title={account?.hasTransactions ? "An account with transactions cannot be deleted. Inactivate it instead." : undefined}>
+              Delete
+            </Button>
+          </div>
+        </div>
         <div className="grid md:grid-cols-4 gap-6">
           <div>
             <p className="text-xs text-gray-400">Association</p>
@@ -338,7 +380,10 @@ export default function BankingDetailsPage() {
     <thead style={{ backgroundColor: "#a9c3f7" }}>
       <tr>
         <th className="border-r border-gray-300 p-4 text-xs font-bold uppercase text-gray-800 text-left">
-          Date
+          <button type="button" onClick={() => setDateSort((d) => (d === "desc" ? "asc" : "desc"))}
+                  className="inline-flex items-center gap-1 uppercase font-bold hover:text-blue-900" title="Sort by date">
+            Date {dateSort === "desc" ? <ArrowDown size={13} /> : <ArrowUp size={13} />}
+          </button>
         </th>
         <th className="border-r border-gray-300 p-4 text-xs font-bold uppercase text-gray-800 text-left">
           Description
@@ -371,12 +416,15 @@ export default function BankingDetailsPage() {
           </td>
         </tr>
       ) : (
-        transactions.map((tx) => (
+        [...transactions].sort((a, c) => {
+          const r = String(a.date).localeCompare(String(c.date)) || (a.id - c.id);
+          return dateSort === "desc" ? -r : r;
+        }).map((tx) => (
           <tr key={tx.id} className="hover:bg-gray-50 transition-colors">
             
             {/* Date */}
             <td className="border-r border-gray-300 p-4 text-sm text-gray-700">
-              {tx.date ? new Date(tx.date).toLocaleDateString() : "—"}
+              {fmtDate(tx.date)}
             </td>
 
             {/* Description */}

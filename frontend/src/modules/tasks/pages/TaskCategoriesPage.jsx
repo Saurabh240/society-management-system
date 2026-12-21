@@ -60,7 +60,7 @@ export default function TaskCategoriesPage() {
       </button>
       <div className="flex items-center justify-between mb-4">
         <h1 className="text-2xl font-semibold text-gray-900">Task Categories</h1>
-        <button onClick={() => setDialog({ mode: "add", name: "" })} className="flex items-center gap-1 bg-gray-900 text-white text-sm px-4 py-2 rounded hover:bg-gray-700">
+        <button onClick={() => setDialog({ mode: "add", name: "" })} className="flex items-center gap-1 bg-[var(--color-primary)] text-white text-sm px-4 py-2 rounded hover:bg-[var(--color-primary-hover)]">
           <Plus size={14} /> Add Category
         </button>
       </div>
@@ -106,7 +106,7 @@ export default function TaskCategoriesPage() {
             />
             <div className="flex justify-end gap-3 mt-5">
               <button onClick={() => setDialog(null)} disabled={busy} className="px-4 py-2 text-sm border border-gray-300 rounded hover:bg-gray-50">Cancel</button>
-              <button onClick={save} disabled={busy} className="px-4 py-2 text-sm bg-gray-900 text-white rounded hover:bg-gray-700 disabled:opacity-60">{busy ? "Saving..." : "Save"}</button>
+              <button onClick={save} disabled={busy} className="px-4 py-2 text-sm bg-[var(--color-primary)] text-white rounded hover:bg-[var(--color-primary-hover)] disabled:opacity-60">{busy ? "Saving..." : "Save"}</button>
             </div>
           </div>
         </div>
