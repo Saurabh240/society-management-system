@@ -1,7 +1,7 @@
 import React from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 
-export const DEFAULT_PAGE_SIZES = [10, 25, 50, 100];
+const DEFAULT_PAGE_SIZES = [10, 25, 50, 100];
 
 /** Builds [1, "…", 4, 5, 6, "…", 20] style page lists. */
 const buildPages = (page, totalPages) => {
