@@ -9,13 +9,15 @@ import java.util.Optional;
 
 public interface UserRepository extends JpaRepository<User, Long> {
 
-    Optional<User> findByEmailAndTenantId(String email, Long tenantId);
+    Optional<User> findByEmailIgnoreCaseAndTenantId(String email, Long tenantId);
 
-    Optional<User> findFirstByEmail(String email);
+    Optional<User> findFirstByEmailIgnoreCase(String email);
 
-    boolean existsByEmailAndTenantId(String email, Long tenantId);
+    boolean existsByEmailIgnoreCaseAndTenantId(String email, Long tenantId);
 
     List<User> findAllByTenantId(Long tenantId);
+
+    List<User> findAllByRoleAndStatus(Role role, com.gstech.saas.platform.user.model.UserStatus status);
 
     Optional<User> findByIdAndTenantId(Long id, Long tenantId);
 

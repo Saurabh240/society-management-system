@@ -31,6 +31,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class UnitPaymentController {
 
     private final UnitInvoiceService invoiceService;
+    private final com.gstech.saas.associations.unit.service.UnitStatusGuard unitStatusGuard;
 
     @Operation(
             summary = "Record a payment for a unit",
@@ -42,6 +43,7 @@ public class UnitPaymentController {
     public ResponseEntity<ApiResponse<RecordUnitPaymentResponse>> recordPayment(
             @PathVariable Long unitId,
             @Valid @RequestBody RecordUnitPaymentRequest request) {
+        unitStatusGuard.requireActive(unitId);
         return ResponseEntity
                 .status(HttpStatus.CREATED)
                 .body(ApiResponse.success(invoiceService.recordUnitPayment(unitId, request)));

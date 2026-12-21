@@ -147,7 +147,8 @@ public class PlatformTenantService {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Tenant subdomain already exists");
         }
         String email = blankToNull(req.adminEmail());
-        if (email != null && users.findFirstByEmail(email).isPresent()) {
+        if (email != null) email = email.trim().toLowerCase();
+        if (email != null && users.findFirstByEmailIgnoreCase(email).isPresent()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "A user with the email " + email + " already exists.");
         }

@@ -76,8 +76,8 @@ public class DemoAccountService {
         if (req.getTenantId() != null && req.getStatus() == DemoRequestStatus.DEMO_CREATED) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "A demo account was already created for this request.");
         }
-        String email = req.getEmail().trim();
-        if (userRepository.findFirstByEmail(email).isPresent()) {
+        String email = req.getEmail().trim().toLowerCase();
+        if (userRepository.findFirstByEmailIgnoreCase(email).isPresent()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "A user with the email " + email + " already exists. Use a different email for the demo.");
         }

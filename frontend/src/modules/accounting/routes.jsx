@@ -12,6 +12,9 @@ import BankingDetailsPage from"./pages/BankingDetailsPage";
 import RecordTransactionPage from "./pages/RecordTransactionPage";
 import CreateBillPage from "./pages/CreateBillPage";
 import ViewBillPage from "./pages/ViewBillPage";
+import PayBillPage from "./pages/PayBillPage";
+import RecurringEntriesPage from "./pages/RecurringEntriesPage";
+import RecurringEntryFormPage from "./pages/RecurringEntryFormPage";
 /* eslint-disable react-refresh/only-export-components */
 // Placeholders — replace with real components when ready
 const BalanceSheetTab  = () => <div>Balance Sheet</div>;
@@ -48,6 +51,9 @@ export const accountingRoutes = (
     <Route path="accounting/bills/create"               element={<CreateBillPage />} />
     <Route path="accounting/bills/edit/:id"             element={<CreateBillPage />} />
     <Route path="accounting/bills/view/:id" element={<ViewBillPage />} />
+    <Route path="accounting/bills/pay/:id" element={<PayBillPage />} />
+    <Route path="accounting/recurring" element={<RecurringEntriesPage />} />
+    <Route path="accounting/recurring/new/:kind" element={<RecurringEntryFormPage />} />
   </>
 );
 

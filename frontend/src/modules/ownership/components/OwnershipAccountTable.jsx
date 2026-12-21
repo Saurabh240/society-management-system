@@ -1,13 +1,14 @@
 
 
 import React, { useState, useEffect, useRef } from "react";
+import { formatPhone } from "@/shared/utils/phone";
 import { useNavigate } from "react-router-dom";
-import { MoreVertical, Pencil, Trash2, Eye, Loader2 } from "lucide-react";
+import { Repeat, MoreVertical, Pencil, Trash2, Eye, Loader2, ArrowUp, ArrowDown, ArrowUpDown } from "lucide-react";
 import { toast } from "react-toastify";
 import { deleteOwner } from "../ownershipApi";
 import ReactDOM from "react-dom";
 
-const ActionMenu = ({ anchorRef, onView, onEdit, onDelete, onClose }) => {
+const ActionMenu = ({ anchorRef, onView, onEdit, onReplace, onDelete, onClose }) => {
   const [style, setStyle] = useState({});
 
  useEffect(() => {
@@ -43,6 +44,11 @@ const ActionMenu = ({ anchorRef, onView, onEdit, onDelete, onClose }) => {
         <button onClick={onEdit} className="flex items-center w-full px-4 py-2 text-sm hover:bg-gray-100 gap-2 text-gray-700">
           <Pencil size={14} className="text-amber-500" /> Edit
         </button>
+        {onReplace && (
+          <button onClick={onReplace} className="flex items-center w-full px-4 py-2 text-sm hover:bg-gray-100 gap-2 text-gray-700">
+            <Repeat size={14} className="text-indigo-500" /> Replace Owner
+          </button>
+        )}
         <div className="border-t my-1" />
         <button onClick={onDelete} className="flex items-center w-full px-4 py-2 text-sm hover:bg-red-50 text-red-600 gap-2">
           <Trash2 size={14} /> Delete
@@ -83,6 +89,7 @@ const ActionCell = ({ account, onDeleteConfirm, isLastRow }) => {
           anchorRef={btnRef}
           onView={() => { setOpen(false); navigate(`/dashboard/associations/accounts/${account.ownerId}`, { state: navState }); }}
           onEdit={() => { setOpen(false); navigate(`/dashboard/associations/accounts/${account.ownerId}/edit`, { state: navState }); }}
+          onReplace={account.active === false ? null : () => { setOpen(false); navigate(`/dashboard/associations/accounts/${account.ownerId}/replace`, { state: { ...navState, ownerName: `${account.firstName} ${account.lastName}` } }); }}
           onDelete={() => { setOpen(false); onDeleteConfirm(account.ownerId); }}
           onClose={() => setOpen(false)}
         />
@@ -91,7 +98,20 @@ const ActionCell = ({ account, onDeleteConfirm, isLastRow }) => {
   );
 };
 
-const OwnershipAccountTable = ({ accounts = [], onDeleted }) => {
+const SortTh = ({ label, field, sort, onSort, className = "" }) => {
+  const active = sort?.field === field;
+  const Icon = !active ? ArrowUpDown : sort.dir === "asc" ? ArrowUp : ArrowDown;
+  return (
+    <th className={`border-r border-gray-300 p-4 text-xs font-bold uppercase text-gray-800 text-center ${className}`}>
+      <button type="button" onClick={() => onSort?.(field)} className="inline-flex items-center gap-1 uppercase font-bold hover:text-blue-900">
+        {label} <Icon size={13} className={active ? "text-blue-900" : "text-gray-500"} />
+      </button>
+    </th>
+  );
+};
+
+const OwnershipAccountTable = ({ accounts = [], onDeleted, sort, onSort }) => {
+  const navigate = useNavigate();
   const [confirmDeleteId, setConfirmDeleteId] = useState(null);
   const [deleting, setDeleting] = useState(false);
 
@@ -102,7 +122,8 @@ const OwnershipAccountTable = ({ accounts = [], onDeleted }) => {
       toast.success("Owner deleted successfully.");
       onDeleted?.(confirmDeleteId);
     } catch (err) {
-      toast.error(err?.response?.data?.error || "Failed to delete owner.");
+      // server messages (e.g. "owner has transactions, replace instead") are shown by the global handler
+      if (!err?.response) toast.error("Failed to delete owner.");
     } finally {
       setDeleting(false);
       setConfirmDeleteId(null);
@@ -137,12 +158,12 @@ const OwnershipAccountTable = ({ accounts = [], onDeleted }) => {
         <table className="w-full table-auto border-collapse min-w-900px">
           <thead style={{ backgroundColor: "#a9c3f7" }}>
             <tr>
-              <th className="border-r border-gray-300 p-4 text-xs font-bold uppercase text-gray-800 text-center rounded-tl-xl">First Name</th>
-              <th className="border-r border-gray-300 p-4 text-xs font-bold uppercase text-gray-800 text-center">Last Name</th>
+              <SortTh label="Name" field="name" sort={sort} onSort={onSort} className="rounded-tl-xl" />
               <th className="border-r border-gray-300 p-4 text-xs font-bold uppercase text-gray-800 text-center">Association</th>
-              <th className="border-r border-gray-300 p-4 text-xs font-bold uppercase text-gray-800 text-center">Unit</th>
+              <SortTh label="Unit" field="unit" sort={sort} onSort={onSort} />
               <th className="border-r border-gray-300 p-4 text-xs font-bold uppercase text-gray-800 text-center">Email</th>
               <th className="border-r border-gray-300 p-4 text-xs font-bold uppercase text-gray-800 text-center">Phone</th>
+              <th className="border-r border-gray-300 p-4 text-xs font-bold uppercase text-gray-800 text-center">Status</th>
               <th className="p-4 text-xs font-bold uppercase text-gray-800 text-center rounded-tr-xl">Actions</th>
             </tr>
           </thead>
@@ -156,13 +177,32 @@ const OwnershipAccountTable = ({ accounts = [], onDeleted }) => {
               accounts.map((account, idx) => (
                 <tr key={account.ownerId} className="hover:bg-gray-50 transition-colors">
                   <td className={`border-r border-gray-200 p-4 text-sm text-center font-semibold text-gray-900 ${idx === accounts.length - 1 ? "rounded-bl-xl" : ""}`}>
-                    {account.firstName}
+                    <button
+                      type="button"
+                      className="font-semibold text-blue-800 hover:underline"
+                      onClick={() => navigate(`/dashboard/associations/accounts/${account.ownerId}`, {
+                        state: { id: account.ownerId, associationId: account.associationId, associationName: account.associationName, unitId: account.unitId, unitNumber: account.unitNumber },
+                      })}
+                    >
+                      {account.firstName} {account.lastName}
+                    </button>
                   </td>
-                  <td className="border-r border-gray-200 p-4 text-sm text-gray-900 text-center">{account.lastName}</td>
                   <td className="border-r border-gray-200 p-4 text-sm text-gray-700 text-center">{account.associationName || "—"}</td>
-                  <td className="border-r border-gray-200 p-4 text-center text-sm text-gray-700 font-medium">{account.unitNumber || "—"}</td>
+                  <td className="border-r border-gray-200 p-4 text-center text-sm text-gray-700 font-medium">
+                    {account.unitNumber && account.unitId ? (
+                      <button type="button" className="text-blue-800 hover:underline"
+                        onClick={() => navigate(`/dashboard/associations/${account.associationId}/units/view/${account.unitId}`)}>
+                        {account.unitNumber}
+                      </button>
+                    ) : (account.unitNumber || "—")}
+                  </td>
                   <td className="border-r border-gray-200 p-4 text-center text-sm text-gray-600">{account.email}</td>
-                  <td className="border-r border-gray-200 p-4 text-center text-sm text-gray-600">{account.phone}</td>
+                  <td className="border-r border-gray-200 p-4 text-center text-sm text-gray-600">{formatPhone(account.phone)}</td>
+                  <td className="border-r border-gray-200 p-4 text-center">
+                    <span className={`px-2.5 py-1 rounded border text-xs font-medium ${account.active === false ? "bg-gray-100 text-gray-500 border-gray-300" : "bg-green-50 text-green-700 border-green-300"}`}>
+                      {account.active === false ? "Former" : "Current"}
+                    </span>
+                  </td>
                   <ActionCell 
                     account={account} 
                     onDeleteConfirm={setConfirmDeleteId} 

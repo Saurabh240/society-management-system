@@ -95,6 +95,27 @@ public class MailService {
         post(client, request);
     }
 
+    /** E-mail with one attachment (e.g. an invoice PDF). */
+    public void sendWithAttachment(String toEmail, String subject, String body,
+                                   String filename, String contentType, byte[] content) {
+        ClientOptions options = ClientOptions.builder().apiKey(apiKey).apiSecretKey(apiSecret).build();
+        MailjetClient client = new MailjetClient(options);
+
+        JSONObject message = new JSONObject();
+        message.put("From", new JSONObject().put("Email", fromEmail).put("Name", fromName));
+        message.put("To", new JSONArray().put(new JSONObject().put("Email", toEmail)));
+        message.put("Subject", subject);
+        message.put("TextPart", body);
+        message.put("Attachments", new JSONArray().put(new JSONObject()
+                .put("ContentType", contentType)
+                .put("Filename", filename)
+                .put("Base64Content", java.util.Base64.getEncoder().encodeToString(content))));
+
+        MailjetRequest request = new MailjetRequest(Emailv31.resource)
+                .property(Emailv31.MESSAGES, new JSONArray().put(message));
+        post(client, request);
+    }
+
     /** Sends and surfaces the real reason (network error, 401 bad keys, 400 bad sender ...). */
     private void post(MailjetClient client, MailjetRequest request) {
         try {

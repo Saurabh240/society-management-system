@@ -36,6 +36,14 @@ public class MailjetEmailProvider extends EmailProvider {
     @Value("${communication.mailjet.from-name:HOA Admin}")
     private String fromName;
 
+    /** Plain-text bodies keep their line breaks; bodies that already contain HTML are sent as they are. */
+    static String toHtml(String body) {
+        if (body == null) return "";
+        if (body.matches("(?s).*<\\s*(p|br|div|table|ul|ol|h[1-6]|span|a|strong|b|i)\\b.*")) return body;
+        String escaped = body.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
+        return escaped.replace("\r\n", "\n").replace("\r", "\n").replace("\n", "<br/>\n");
+    }
+
     @Override
     public void send(Delivery delivery, Message message) {
         try {
@@ -46,13 +54,15 @@ public class MailjetEmailProvider extends EmailProvider {
             }
 
             String resolvedSubject = templateEngine.process(message.getSubject(), vars);
-            String resolvedBody    = templateEngine.process(message.getBody(), vars);
+            String resolvedBody    = toHtml(templateEngine.process(message.getBody(), vars));
+            String sender = message.getFromEmail() != null && !message.getFromEmail().isBlank()
+                    ? message.getFromEmail().trim() : fromEmail;
 
             MailjetRequest request = new MailjetRequest(Emailv31.resource)
                     .property(Emailv31.MESSAGES, new JSONArray()
                             .put(new JSONObject()
                                     .put(Emailv31.Message.FROM, new JSONObject()
-                                            .put("Email", fromEmail)
+                                            .put("Email", sender)
                                             .put("Name", fromName))
                                     .put(Emailv31.Message.TO, new JSONArray()
                                             .put(new JSONObject()

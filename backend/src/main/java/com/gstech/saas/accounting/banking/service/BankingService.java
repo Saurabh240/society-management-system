@@ -18,6 +18,8 @@ public interface BankingService {
 
     void deleteAccount(Long id);
 
+    BankAccountResponse setActive(Long id, boolean active);
+
     void bulkDeleteAccounts(List<Long> ids);
 
     BankAccountResponse updateBalance(Long id, BigDecimal balance);

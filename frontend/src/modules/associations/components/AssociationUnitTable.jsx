@@ -38,8 +38,8 @@ export default function AssociationUnitTable({ units = [], onRefresh }) {
       await deleteUnit(confirmDeleteId);
       toast.success("Unit deleted successfully");
       if (onRefresh) onRefresh();
-    } catch {
-      toast.error("Failed to delete unit");
+    } catch (err) {
+      if (!err.response) toast.error("Failed to delete unit");
     } finally {
       setDeletingId(null);
       setConfirmDeleteId(null);
@@ -71,6 +71,7 @@ export default function AssociationUnitTable({ units = [], onRefresh }) {
               <th className="border-r border-gray-300 p-4 text-xs font-bold uppercase text-gray-800 text-center rounded-tl-xl">Unit Number</th>
               <th className="border-r border-gray-300 p-4 text-xs font-bold uppercase text-gray-800 text-center">Association</th>
               <th className="border-r border-gray-300 p-4 text-xs font-bold uppercase text-gray-800 text-center">Address</th>
+              <th className="border-r border-gray-300 p-4 text-xs font-bold uppercase text-gray-800 text-center">Status</th>
               <th className="border-r border-gray-300 p-4 text-xs font-bold uppercase text-gray-800 text-center">Occupancy</th>
               <th className="border-r border-gray-300 p-4 text-xs font-bold uppercase text-gray-800 text-center">Owner</th>
               <th className="border-r border-gray-300 p-4 text-xs font-bold uppercase text-gray-800 text-center">Balance</th>
@@ -81,7 +82,7 @@ export default function AssociationUnitTable({ units = [], onRefresh }) {
           <tbody className="divide-y divide-gray-200">
             {units.length === 0 ? (
               <tr>
-                <td colSpan="7" className="p-10 text-center text-gray-500 italic">No units found.</td>
+                <td colSpan="8" className="p-10 text-center text-gray-500 italic">No units found.</td>
               </tr>
             ) : (
               units.map((u, index) => (
@@ -99,13 +100,25 @@ export default function AssociationUnitTable({ units = [], onRefresh }) {
                   <td className="border-r border-gray-200 p-4 text-sm text-gray-700 text-center">{u.associationName || "—"}</td>
                   <td className="border-r border-gray-200 p-4 text-center text-xs text-gray-600">{u.street}, {u.city}</td>
                   <td className="border-r border-gray-200 p-4 text-center">
+                    <span className={`px-2.5 py-1 rounded border text-xs font-medium ${u.status === "INACTIVE" ? "bg-gray-100 text-gray-500 border-gray-300" : "bg-green-50 text-green-700 border-green-300"}`}>
+                      {u.status === "INACTIVE" ? "Inactive" : "Active"}
+                    </span>
+                  </td>
+                  <td className="border-r border-gray-200 p-4 text-center">
                     <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold uppercase ${u.occupancyStatus === "VACANT" ? "bg-red-100 text-red-700" : "bg-blue-100 text-blue-700"}`}>
                       {u.occupancyStatus}
                     </span>
                   </td>
                   <td className="border-r border-gray-200 p-4 text-gray-900 text-center text-sm">
                     {Array.isArray(u.ownerNames) && u.ownerNames.length > 0 ? (
-                        u.ownerNames.map((owner, i) => <div key={i}>{owner}</div>)
+                        u.ownerNames.map((owner, i) => u.ownerIds?.[i] ? (
+                          <div key={i}>
+                            <button type="button" className="text-blue-800 hover:underline"
+                              onClick={() => navigate(`/dashboard/associations/${u.associationId}/units/${u.id}/accounts/${u.ownerIds[i]}`)}>
+                              {owner}
+                            </button>
+                          </div>
+                        ) : <div key={i}>{owner}</div>)
                     ) : u.occupancyStatus && u.occupancyStatus !== "VACANT" ? (
                         <button
                             onClick={() => navigate(`/dashboard/associations/${u.associationId}/units/${u.id}/owners/add`)}
@@ -136,7 +149,7 @@ export default function AssociationUnitTable({ units = [], onRefresh }) {
                             <Edit size={14} className="text-amber-500" /> Edit
                           </button>
                           <div className="border-t my-1" />
-                          <button onClick={() => { setConfirmDeleteId(u.id); setActiveMenu(null); }} className="flex items-center w-full px-4 py-2 text-sm hover:bg-red-50 text-red-600 gap-2">
+                          <button disabled={u.ownerNames?.length > 0} title={u.ownerNames?.length > 0 ? "A unit with owners cannot be deleted" : undefined} onClick={() => { setConfirmDeleteId(u.id); setActiveMenu(null); }} className="flex items-center w-full px-4 py-2 text-sm hover:bg-red-50 text-red-600 gap-2 disabled:text-gray-400 disabled:cursor-not-allowed disabled:hover:bg-transparent">
                             <Trash2 size={14} /> Delete
                           </button>
                         </div>

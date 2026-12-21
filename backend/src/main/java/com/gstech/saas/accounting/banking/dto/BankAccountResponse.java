@@ -18,5 +18,7 @@ public record BankAccountResponse(
         Boolean checkPrintingEnabled,
         BigDecimal balance,
         Long coaAccountId,
-        Instant createdAt
+        Instant createdAt,
+        Boolean active,
+        Boolean hasTransactions
 ){}

@@ -27,6 +27,7 @@ public class MailingContentRenderer {
     private final TemplateEngine templateEngine;
     private final OwnerLookupService ownerLookupService;
     private final AccountingVariableResolver accountingVariableResolver;
+    private final com.gstech.saas.communication.resolver.StandardVariableResolver standardVariableResolver;
 
     public Map<String, String> variablesFor(Message message, OwnerDto owner) {
         Map<String, String> vars = new HashMap<>();
@@ -61,6 +62,8 @@ public class MailingContentRenderer {
         Delivery d = new Delivery();
         d.setOwnerId(owner.getOwnerId());
         vars.putAll(accountingVariableResolver.resolve(d, message));
+        // Template-editor variables: {{OWNER_FIRST_NAME}}, {{UNIT_NUMBER}}, {{ASSOCIATION_NAME}} ...
+        vars.putAll(standardVariableResolver.resolve(d, message));
 
         return vars;
     }

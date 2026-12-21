@@ -23,5 +23,6 @@ public record RecurringTransactionResponse(
         int occurrencesPosted,
         RecurringStatus status,
         LocalDate lastRunDate,
-        String lastRunMessage
+        String lastRunMessage,
+        int paymentDueDays
 ) {}

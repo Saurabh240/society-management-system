@@ -6,6 +6,8 @@ import { clearStorage } from "../../shared/utils/storage";
 import { ChevronDown } from "lucide-react";
 import Footer from "../layout/Footer";
 import ViewTenantBanner from "../admin/ViewTenantBanner";
+import GlobalSearch from "../search/GlobalSearch";
+import MaintenanceBanner from "../maintenance/MaintenanceBanner";
 
 const Dashboard = ({ viewTenant = null }) => {
   const navigate = useNavigate();
@@ -38,9 +40,14 @@ const Dashboard = ({ viewTenant = null }) => {
         {/* HEADER */}
         <header className="h-16 bg-white shadow flex items-center justify-between px-4 md:px-6 shrink-0">
           {/* Left: spacer on mobile to avoid hamburger overlap */}
-          <h1 className="text-base md:text-xl font-semibold text-gray-800 pl-12 md:pl-0">
+          <h1 className="text-base md:text-xl font-semibold text-gray-800 pl-12 md:pl-0 shrink-0">
             {viewTenant ? "PLATFORM ADMIN" : "Welcome"}
           </h1>
+
+          {/* Global search */}
+          <div className="hidden sm:flex flex-1 justify-center px-4 min-w-0">
+            <GlobalSearch />
+          </div>
 
           {/* Profile Dropdown */}
           <div className="relative" ref={dropdownRef}>
@@ -75,6 +82,9 @@ const Dashboard = ({ viewTenant = null }) => {
 
         {/* Platform admin looking at this tenant read-only */}
         {viewTenant && <ViewTenantBanner />}
+
+        {/* Scheduled maintenance notices from the platform admin */}
+        {!viewTenant && <MaintenanceBanner />}
 
         {/* Unit limit banner — shows for FREE plan when near/at limit */}
         {!viewTenant && <UnitLimitBanner />}

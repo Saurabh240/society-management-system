@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import Button from "../../components/ui/Button";
 import Card from "../../components/ui/Card";
 import Input from "../../components/ui/Input";
+import PhoneInput from "@/components/ui/PhoneInput";
 import { Mail, Lock, User, Eye, EyeOff, Building2, Phone, Globe, ChevronLeft, ChevronRight, CheckCircle } from "lucide-react";
 import { signup, checkCompanyName } from "../../platform/auth/authService";
 import StateSelect, { isValidZipCode } from "../../shared/components/StateSelect";
@@ -298,7 +299,7 @@ const Signup = () => {
                     </select>
                   </div>
 
-                  <Input label="Phone Number" name="phone" placeholder="+1 (555) 000-0000"
+                  <PhoneInput label="Phone Number" name="phone" placeholder="+1 (555) 000-0000"
                     value={company.phone} onChange={handleCompany}
                     leftIcon={<Phone size={16} />}
                     helperText="Optional" />

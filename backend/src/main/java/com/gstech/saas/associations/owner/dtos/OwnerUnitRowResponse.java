@@ -10,6 +10,7 @@ public record OwnerUnitRowResponse(
         Long unitId,
         String unitNumber,
         String email,
-        String phone
+        String phone,
+        Boolean active   // true = current owner, false = former owner (replaced)
 
 ) {}

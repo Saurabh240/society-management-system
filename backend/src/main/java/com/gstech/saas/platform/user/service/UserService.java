@@ -67,6 +67,7 @@ public class UserService {
     private final TenantPersistenceService    tenantPersistenceService; // commits tenant in own tx
     private final SubscriptionRepository      subscriptionRepository;
     private final DataSeeder                  dataSeeder;
+    private final com.gstech.saas.platform.tenantrole.TenantRoleService tenantRoleService;
 
     // ═══════════════════════════════════════════════════════════════════════
     // REGISTER
@@ -82,6 +83,16 @@ public class UserService {
             throw new RuntimeException("Tenant not resolved");
         }
 
+        // One email = one account = one tenant (case-insensitive).
+        String normalizedEmail = req.email() == null ? "" : req.email().trim().toLowerCase();
+        if (normalizedEmail.isEmpty()) {
+            throw new ResponseStatusException(HttpStatusCode.valueOf(400), "Email is required.");
+        }
+        if (repo.findFirstByEmailIgnoreCase(normalizedEmail).isPresent()) {
+            throw new ResponseStatusException(HttpStatusCode.valueOf(409),
+                    "An account with this email already exists. Use a different email or sign in.");
+        }
+
         // Self-signup: TenantContext=0 means localhost or no subdomain
         if (tenantId == 0L) {
             tenantId = createTenantForSignup(req);
@@ -94,7 +105,7 @@ public class UserService {
         }
 
         User user = new User();
-        user.setEmail(req.email());
+        user.setEmail(normalizedEmail);
         user.setFirstName(req.firstName());
         user.setLastName(req.lastName());
         user.setPassword(encoder.encode(req.password()));
@@ -113,7 +124,9 @@ public class UserService {
                 saved.getLastName(),
                 saved.getEmail(),
                 saved.getRole(),
-                saved.getStatus()
+                saved.getStatus(),
+                null,
+                "Admin"
         );
     }
 
@@ -199,12 +212,12 @@ public class UserService {
         // then read tenantId from the user row for correct JWT generation.
         User user;
         if (tenantId == 0L) {
-            user = repo.findFirstByEmail(req.email())
+            user = repo.findFirstByEmailIgnoreCase(req.email())
                     .orElseThrow(() -> new ResponseStatusException(
                             HttpStatusCode.valueOf(404), "User not found"));
             tenantId = user.getTenantId();
         } else {
-            user = repo.findByEmailAndTenantId(req.email(), tenantId)
+            user = repo.findByEmailIgnoreCaseAndTenantId(req.email(), tenantId)
                     .orElseThrow(() -> new ResponseStatusException(
                             HttpStatusCode.valueOf(404), "User not found"));
         }
@@ -292,8 +305,8 @@ public class UserService {
         String email = authentication.getName();
         Long tenantId = TenantContext.get();
         User user = (tenantId != null && tenantId != 0L)
-                ? repo.findByEmailAndTenantId(email, tenantId).orElse(null)
-                : repo.findFirstByEmail(email).orElse(null);
+                ? repo.findByEmailIgnoreCaseAndTenantId(email, tenantId).orElse(null)
+                : repo.findFirstByEmailIgnoreCase(email).orElse(null);
         if (user != null) {
             refreshTokenRepository.revokeAllByUserId(user.getId());
         }
@@ -325,10 +338,18 @@ public class UserService {
     public UserResponse invite(InviteUserRequest req) {
         Long tenantId = TenantContext.get();
         if (tenantId == null) throw new RuntimeException("Tenant not resolved");
-        if (repo.existsByEmailAndTenantId(req.email(), tenantId))
+        String inviteEmail = req.email() == null ? "" : req.email().trim().toLowerCase();
+        if (repo.findFirstByEmailIgnoreCase(inviteEmail).isPresent())
             throw new ResponseStatusException(HttpStatusCode.valueOf(409),
-                    "A user with this email already exists.");
-        if (req.role() == null || req.role() == Role.PLATFORM_ADMIN)
+                    "A user with this email already exists. An email can belong to only one account.");
+        Role inviteRole = req.role();
+        Long inviteRoleId = null;
+        if (req.roleId() != null) {
+            com.gstech.saas.platform.tenantrole.TenantRole tr = tenantRoleService.resolveForInvite(tenantId, req.roleId());
+            inviteRole = com.gstech.saas.platform.tenantrole.TenantRoleService.baseRole(tr);
+            inviteRoleId = tr.getId();
+        }
+        if (inviteRole == null || inviteRole == Role.PLATFORM_ADMIN)
             throw new ResponseStatusException(HttpStatusCode.valueOf(400),
                     "Role must be TENANT_ADMIN, MANAGER or VIEWER");
 
@@ -336,9 +357,10 @@ public class UserService {
         User user = new User();
         user.setFirstName(req.firstName());
         user.setLastName(req.lastName());
-        user.setEmail(req.email());
+        user.setEmail(inviteEmail);
         user.setPassword(encoder.encode(tempPassword));
-        user.setRole(req.role());
+        user.setRole(inviteRole);
+        user.setTenantRoleId(inviteRoleId);
         user.setTenantId(tenantId);
         user.setStatus(UserStatus.ACTIVE);
         user.setTemporaryPassword(true);
@@ -440,7 +462,8 @@ public class UserService {
 
     private UserResponse toResponse(User user) {
         return new UserResponse(user.getId(), user.getFirstName(), user.getLastName(),
-                user.getEmail(), user.getRole(), user.getStatus());
+                user.getEmail(), user.getRole(), user.getStatus(),
+                user.getTenantRoleId(), tenantRoleService.roleNameOf(user));
     }
 
     private RoleResponse buildRoleResponse(Role role, String label, Long tenantId) {

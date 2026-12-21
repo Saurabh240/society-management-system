@@ -80,7 +80,7 @@ public class SecurityConfig {
 
                         // User management — admins only (a VIEWER used to be able to
                         // invite admins and delete users).
-                        .requestMatchers("/users/logout", "/users/roles").authenticated()
+                        .requestMatchers("/users/logout", "/users/roles", "/users/me", "/users/me/**").authenticated()
                         .requestMatchers("/users", "/users/**").hasAnyRole("TENANT_ADMIN", "PLATFORM_ADMIN")
 
                         // Business API: every authenticated tenant user may read;
@@ -88,6 +88,8 @@ public class SecurityConfig {
                         .requestMatchers("/api/v1/help/**").authenticated()
                         // every user manages their own notification preferences
                         .requestMatchers("/api/v1/tasks/notification-settings").authenticated()
+                        .requestMatchers("/api/v1/tenant-roles/me").authenticated()
+                        .requestMatchers("/api/v1/tenant-roles", "/api/v1/tenant-roles/**").hasAnyRole("TENANT_ADMIN", "PLATFORM_ADMIN")
                         .requestMatchers(HttpMethod.GET, "/api/v1/**").authenticated()
                         .requestMatchers("/api/v1/**").hasAnyRole("TENANT_ADMIN", "MANAGER", "PLATFORM_ADMIN")
 

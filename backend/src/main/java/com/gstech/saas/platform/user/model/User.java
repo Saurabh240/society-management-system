@@ -68,6 +68,10 @@ public class User extends BaseEntity {
     private String zipCode;
 
     /** platform_roles.id; null for tenant users and for the original platform admin (full access). */
+    /** Tenant-defined role (tenant_roles.id); null = the built-in role matching {@link #role}. */
+    @Column(name = "tenant_role_id")
+    private Long tenantRoleId;
+
     @Column(name = "platform_role_id")
     private Long platformRoleId;
 }

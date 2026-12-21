@@ -1,13 +1,16 @@
 import React, { useState, useEffect } from "react";
 import { useNavigate, useParams } from "react-router-dom";
+import { toast } from "react-toastify";
 
 import Card from "@/components/ui/Card";
 import Button from "@/components/ui/Button";
 import Select from "@/components/ui/Select";
 import Input from "@/components/ui/Input";
+import PhoneInput from "@/components/ui/PhoneInput";
 import StateSelect, { isValidZipCode } from "@/shared/components/StateSelect";
 
 import { createUnit } from "../unitApi";
+import BalanceTypeToggle from "../components/BalanceTypeToggle";
 import { getAssociationById } from "../associationApi";
 
 const UnitAdd = () => {
@@ -23,8 +26,9 @@ const UnitAdd = () => {
     city: "",
     state: "",
     zipCode: "",
-    occupancyStatus: "VACANT",
+    occupancyStatus: "OWNER_OCCUPIED",
     balance: 0,
+    balanceType: "DEBIT",
     renterFirstName: "",
     renterLastName: "",
     renterEmail: "",
@@ -72,24 +76,19 @@ const UnitAdd = () => {
     }
 
     try {
-      const res = await createUnit({
+      await createUnit({
         ...formData,
         associationId: Number(associationId),
       });
 
-      const newUnitId = res?.data?.data?.id;
-      if (newUnitId && ["OWNER_OCCUPIED", "RENTED"].includes(formData.occupancyStatus)) {
-        // Owner can't be created without contact details, so continue on the
-        // Add Owner page with this unit pre-selected.
-        navigate(`/dashboard/associations/${associationId}/units/${newUnitId}/owners/add`);
-        return;
-      }
-
+      toast.success("Unit created successfully!");
+      // Back to the unit list; owners are added from the "+ Add owner" link there.
       navigate(`/dashboard/associations/${associationId}`, {
         state: { activeTab: "Units" },
       });
     } catch (error) {
       console.error("Failed to create unit", error);
+      toast.error(error.response?.data?.message || "Failed to create unit");
     }
   };
 
@@ -243,7 +242,7 @@ const UnitAdd = () => {
                     onChange={handleChange}
                   />
 
-                  <Input
+                  <PhoneInput
                     label="Phone"
                     name="renterPhone"
                     value={formData.renterPhone}
@@ -254,16 +253,20 @@ const UnitAdd = () => {
               </section>
             )}
 
-            {/* Balance */}
+            {/* Opening balance */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <BalanceTypeToggle value={formData.balanceType} onChange={(v) => setFormData((p) => ({ ...p, balanceType: v }))} />
             <Input
-              label="Balance"
+              label="Opening Balance Amount"
               type="number"
               name="balance"
               value={formData.balance}
               onChange={handleChange}
               step="0.01"
+              min="0"
               leftIcon="$"
             />
+            </div>
 
           </Card.Content>
 

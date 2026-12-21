@@ -64,6 +64,9 @@ export const createBankAccount = (data) =>
 export const updateBankAccount = (id, data) =>
     httpClient.put(`/api/v1/accounting/banking/${id}`, data);
 
+export const setBankAccountActive = (id, value) =>
+    httpClient.patch(`/api/v1/accounting/banking/${id}/active`, null, { params: { value } });
+
 export const deleteBankAccount = (id) =>
     httpClient.delete(`/api/v1/accounting/banking/${id}`);
 

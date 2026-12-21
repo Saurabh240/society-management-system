@@ -1,17 +1,12 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Card from "@/components/ui/Card";
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
 import Select from "@/components/ui/Select";
 
-import { inviteUser } from "@/modules/settings/api/settingsApi";
+import { inviteUser, listTenantRoles } from "@/modules/settings/api/settingsApi";
 import { toast } from "react-toastify";
 
-const ROLE_OPTIONS = [
-  { label: "Admin (full access)", value: "TENANT_ADMIN" },
-  { label: "Manager (read / write)", value: "MANAGER" },
-  { label: "Viewer (read only)", value: "VIEWER" },
-];
 
 const InviteUserModal = ({ isOpen, onClose, onSuccess }) => {
   const [form, setForm] = useState({
@@ -21,7 +16,15 @@ const InviteUserModal = ({ isOpen, onClose, onSuccess }) => {
     role: "",
   });
 
+  const [roleOptions, setRoleOptions] = useState([]);
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    listTenantRoles()
+      .then((rows) => setRoleOptions(rows.map((r) => ({ label: r.name, value: String(r.id) }))))
+      .catch(() => setRoleOptions([]));
+  }, [isOpen]);
   const [errors, setErrors] = useState({});
 
   if (!isOpen) return null;
@@ -57,7 +60,7 @@ const InviteUserModal = ({ isOpen, onClose, onSuccess }) => {
         firstName: form.firstName.trim(),
         lastName: form.lastName.trim(),
         email: form.email.trim(),
-        role: form.role,
+        roleId: Number(form.role),
       });
 
       toast.success("User invited successfully");
@@ -120,7 +123,7 @@ const InviteUserModal = ({ isOpen, onClose, onSuccess }) => {
         <div className="mb-6">
           <p className="text-sm font-medium mb-1">Role</p>
           <Select
-            options={ROLE_OPTIONS}
+            options={roleOptions}
             value={form.role}
             onChange={(e) => handleChange("role", e.target.value)}
           />

@@ -55,7 +55,7 @@ const UsersTab = () => {
                   <tr key={user.id} className="hover:bg-gray-50 transition-colors">
                     <td className="border-r border-gray-300 p-4 text-sm font-semibold text-gray-900">{fullName}</td>
                     <td className="border-r border-gray-300 p-4 text-sm text-gray-700">{user.email}</td>
-                    <td className="border-r border-gray-300 p-4 text-sm text-gray-700">{user.role}</td>
+                    <td className="border-r border-gray-300 p-4 text-sm text-gray-700">{user.roleName ?? user.role}</td>
                     <td className="p-4">
                       <span className={`px-3 py-1 text-xs font-semibold rounded-full border ${
                         statusVal === "ACTIVE"

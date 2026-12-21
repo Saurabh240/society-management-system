@@ -1,7 +1,8 @@
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { createTemplate, updateTemplate, getTemplates } from "../templateApi";
+import VariablePalette from "../components/VariablePalette";
 
 const RECIPIENT_TYPES = ["Association Owners", "Board Members", "All Residents", "Vendors"];
 const LEVELS          = ["Association", "Individual", "Vendor"];
@@ -46,6 +47,24 @@ export default function CreateTemplatePage() {
       })
       .catch(() => setAvailableCategories(DEFAULT_CATEGORIES));
   }, [template?.category]);
+
+  const subjectRef = useRef(null);
+  const contentRef = useRef(null);
+  const [target, setTarget] = useState("content");
+
+  // Insert a {{VARIABLE}} at the cursor of the subject or the content
+  const insertVariable = (token, which) => {
+    const key = which === "subject" ? "subject" : "content";
+    const el = (which === "subject" ? subjectRef : contentRef).current;
+    const current = form[key] || "";
+    const start = el && el.selectionStart != null ? el.selectionStart : current.length;
+    const end = el && el.selectionEnd != null ? el.selectionEnd : current.length;
+    const next = current.slice(0, start) + token + current.slice(end);
+    setForm((p) => ({ ...p, [key]: next }));
+    requestAnimationFrame(() => {
+      if (el) { el.focus(); const pos = start + token.length; el.setSelectionRange(pos, pos); }
+    });
+  };
 
   const set = (key) => (e) => setForm((p) => ({ ...p, [key]: e.target.value }));
 
@@ -179,12 +198,13 @@ export default function CreateTemplatePage() {
 
           <div>
             <label className={labelCls}>Email Subject <span className="text-red-500">*</span></label>
-            <input type="text" value={form.subject} onChange={set("subject")} placeholder="Enter email subject" required className={inputCls} />
+            <input ref={subjectRef} type="text" value={form.subject} onChange={set("subject")} onFocus={() => setTarget("subject")} placeholder="Enter email subject" required className={inputCls} />
           </div>
 
           <div>
             <label className={labelCls}>Content <span className="text-red-500">*</span></label>
-            <textarea value={form.content} onChange={set("content")} placeholder="Enter email content" rows={8} required className={textareaCls} />
+            <textarea ref={contentRef} value={form.content} onChange={set("content")} onFocus={() => setTarget("content")} placeholder="Enter email content" rows={8} required className={textareaCls} />
+            <VariablePalette onInsert={insertVariable} target={target} onTargetChange={setTarget} />
           </div>
 
           <hr className="border-gray-200" />

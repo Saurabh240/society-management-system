@@ -55,6 +55,33 @@ public class RecurringTransactionController {
                         .filter(r -> r.id().equals(created.id())).findFirst().orElse(created)));
     }
 
+    @Operation(summary = "Edit a recurring transaction")
+    @PutMapping("/{id}")
+    public ResponseEntity<ApiResponse<RecurringTransactionResponse>> update(
+            @PathVariable Long unitId, @PathVariable Long id, @Valid @RequestBody RecurringTransactionRequest request) {
+        return ResponseEntity.ok(ApiResponse.success(service.update(unitId, id, request)));
+    }
+
+    @Operation(summary = "Pause a recurring transaction")
+    @PostMapping("/{id}/pause")
+    public ResponseEntity<ApiResponse<RecurringTransactionResponse>> pause(@PathVariable Long unitId, @PathVariable Long id) {
+        return ResponseEntity.ok(ApiResponse.success(service.pause(unitId, id)));
+    }
+
+    @Operation(summary = "Resume a paused recurring transaction")
+    @PostMapping("/{id}/resume")
+    public ResponseEntity<ApiResponse<RecurringTransactionResponse>> resume(@PathVariable Long unitId, @PathVariable Long id) {
+        return ResponseEntity.ok(ApiResponse.success(service.resume(unitId, id)));
+    }
+
+    @Operation(summary = "Create the next occurrence now, ahead of its scheduled posting date")
+    @PostMapping("/{id}/post-next")
+    public ResponseEntity<ApiResponse<RecurringTransactionResponse>> postNext(@PathVariable Long unitId, @PathVariable Long id) {
+        postingService.postNext(id);
+        return ResponseEntity.ok(ApiResponse.success(service.list(unitId).stream()
+                .filter(r -> r.id().equals(id)).findFirst().orElse(null)));
+    }
+
     @Operation(summary = "End a recurring transaction (what was already posted stays)")
     @DeleteMapping("/{id}")
     public ResponseEntity<ApiResponse<Void>> cancel(@PathVariable Long unitId, @PathVariable Long id) {

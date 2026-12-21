@@ -118,6 +118,20 @@ public class StripeService {
         call("POST", "/subscriptions/" + subscriptionId, f);
     }
 
+    /** Latest invoices of a Stripe customer. */
+    public JsonNode listInvoices(String customerId) {
+        requireConfigured();
+        return call("GET", "/invoices?limit=24&customer=" + URLEncoder.encode(customerId, StandardCharsets.UTF_8), null);
+    }
+
+    /** First card saved for a Stripe customer (brand, last4), or an empty node. */
+    public JsonNode firstCard(String customerId) {
+        requireConfigured();
+        JsonNode list = call("GET", "/customers/" + URLEncoder.encode(customerId, StandardCharsets.UTF_8)
+                + "/payment_methods?type=card&limit=1", null);
+        return list.path("data").path(0).path("card");
+    }
+
     public void cancelSubscription(String subscriptionId) {
         requireConfigured();
         call("DELETE", "/subscriptions/" + subscriptionId, null);

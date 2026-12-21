@@ -4,14 +4,19 @@ import { ChevronLeft } from "lucide-react";
 import Card from "@/components/ui/Card";
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
+import PhoneInput from "@/components/ui/PhoneInput";
 import Select from "@/components/ui/Select";
+import { toast } from "react-toastify";
 import { getAllAssociations, getAllUnits } from "../ownershipApi";
+import { BOARD_DESIGNATIONS } from "../ownerConstants";
+import { isValidPhone, PHONE_ERROR } from "@/shared/utils/phone";
 
 const emptyForm = {
   firstName: "", lastName: "", email: "", altEmail: "",
   phone: "", altPhone: "",
   primaryStreet: "", primaryCity: "", primaryState: "", primaryZip: "",
   altStreet: "", altCity: "", altState: "", altZip: "",
+  ownershipStartDate: "", ownershipEndDate: "",
   isBoardMember: false, termStartDate: "", termEndDate: "",
   designation: "",
   associationId: "", unitId: "",
@@ -25,6 +30,7 @@ const OwnershipAccountForm = ({ initialData = {}, onSubmit, loading, mode = "cre
   const [allUnits, setAllUnits] = useState([]);
   const [units, setUnits] = useState([]);
   const [formData, setFormData] = useState(emptyForm);
+  const [errors, setErrors] = useState({});
 
   useEffect(() => {
     getAllAssociations().then((res) => setAssociations(res.data?.data || [])).catch(console.error);
@@ -63,6 +69,8 @@ const OwnershipAccountForm = ({ initialData = {}, onSubmit, loading, mode = "cre
       isBoardMember: Boolean(initialData.isBoardMember),
       termStartDate: initialData.termStartDate?.slice(0, 10) || "",
       termEndDate: initialData.termEndDate?.slice(0, 10) || "",
+      ownershipStartDate: initialData.ownershipStartDate?.slice(0, 10) || "",
+      ownershipEndDate: initialData.ownershipEndDate?.slice(0, 10) || "",
       designation: initialData.designation || "",
     });
     seededRef.current = true;
@@ -92,12 +100,32 @@ const OwnershipAccountForm = ({ initialData = {}, onSubmit, loading, mode = "cre
 
   const handleSubmit = (e) => {
     e.preventDefault();
+    const errs = {};
+    if (!isValidPhone(formData.phone) || String(formData.phone || "").replace(/\D/g, "").length !== 10) errs.phone = PHONE_ERROR;
+    if (formData.altPhone && !isValidPhone(formData.altPhone)) errs.altPhone = PHONE_ERROR;
+    if (formData.ownershipEndDate && formData.ownershipStartDate && formData.ownershipEndDate < formData.ownershipStartDate) {
+      errs.ownershipEndDate = "End date cannot be before the start date";
+    }
+    if (formData.isBoardMember && !formData.designation) errs.designation = "Select a designation";
+    if (formData.isBoardMember && formData.termStartDate && formData.termEndDate && formData.termEndDate < formData.termStartDate) {
+      errs.termEndDate = "Term end date cannot be before the start date";
+    }
+    setErrors(errs);
+    if (Object.keys(errs).length) {
+      toast.error(Object.values(errs)[0] + (Object.keys(errs).length > 1 ? ` (and ${Object.keys(errs).length - 1} more)` : ""));
+      return;
+    }
     const payload = {
       ...formData,
+      phone: String(formData.phone || "").replace(/\D/g, ""),
+      altPhone: formData.altPhone ? String(formData.altPhone).replace(/\D/g, "") : null,
       unitId: Number(formData.unitId),
+      ownershipStartDate: formData.ownershipStartDate || null,
+      ownershipEndDate: formData.ownershipEndDate || null,
       ...(formData.isBoardMember ? {
-        termStartDate: formData.termStartDate ? `${formData.termStartDate}T00:00:00Z` : null,
-        termEndDate: formData.termEndDate ? `${formData.termEndDate}T00:00:00Z` : null,
+        designation: formData.designation,
+        termStartDate: formData.termStartDate || null,
+        termEndDate: formData.termEndDate || null,
       } : {
         termStartDate: null,
         termEndDate: null,
@@ -166,6 +194,15 @@ const OwnershipAccountForm = ({ initialData = {}, onSubmit, loading, mode = "cre
               </div>
             </section>
 
+            {/* Ownership Period */}
+            <section className="space-y-6">
+              <h4 className="text-lg font-semibold">Ownership Period</h4>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <Input label="Start Date" type="date" name="ownershipStartDate" value={formData.ownershipStartDate} onChange={handleChange} />
+                <Input label="End Date" type="date" name="ownershipEndDate" value={formData.ownershipEndDate} onChange={handleChange} error={errors.ownershipEndDate} helperText="Leave blank while this owner remains associated with the unit." />
+              </div>
+            </section>
+
             {/* Primary Address */}
             <section className="space-y-6">
               <h4 className="text-lg font-semibold">Primary Address</h4>
@@ -194,8 +231,8 @@ const OwnershipAccountForm = ({ initialData = {}, onSubmit, loading, mode = "cre
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <Input label="Email Address" type="email" name="email" value={formData.email} onChange={handleChange} required />
                 <Input label="Alternative Email" type="email" name="altEmail" value={formData.altEmail} onChange={handleChange} />
-                <Input label="Phone Number" name="phone" value={formData.phone} onChange={handleChange} required />
-                <Input label="Alternative Phone" name="altPhone" value={formData.altPhone} onChange={handleChange} />
+                <PhoneInput label="Phone Number" name="phone" value={formData.phone} onChange={handleChange} required error={errors.phone} />
+                <PhoneInput label="Alternative Phone" name="altPhone" value={formData.altPhone} onChange={handleChange} error={errors.altPhone} />
               </div>
             </section>
 
@@ -217,19 +254,18 @@ const OwnershipAccountForm = ({ initialData = {}, onSubmit, loading, mode = "cre
 
               {formData.isBoardMember && (
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-6 p-6 bg-gray-50/50 rounded-xl border border-gray-200">
-                  <Input label="Term Start Date" type="date" name="termStartDate" value={formData.termStartDate?.slice(0, 10) || ""} onChange={handleChange} required />
-                  <Input label="Term End Date" type="date" name="termEndDate" value={formData.termEndDate?.slice(0, 10) || ""} onChange={handleChange} required />
+                  <Input label="Term Start Date (optional)" type="date" name="termStartDate" value={formData.termStartDate?.slice(0, 10) || ""} onChange={handleChange} />
+                  <Input label="Term End Date (optional)" type="date" name="termEndDate" value={formData.termEndDate?.slice(0, 10) || ""} onChange={handleChange} error={errors.termEndDate} />
                   <Select
                     label="Designation"
                     name="designation"
                     value={formData.designation}
                     onChange={handleChange}
                     required
+                    error={errors.designation}
                     options={[
                       { label: "Select Designation", value: "", disabled: true },
-                      { label: "Chairman", value: "CHAIRMAN" },
-                      { label: "President", value: "PRESIDENT" },
-                      { label: "Secretary", value: "SECRETARY" },
+                      ...BOARD_DESIGNATIONS,
                     ]}
                   />
                 </div>

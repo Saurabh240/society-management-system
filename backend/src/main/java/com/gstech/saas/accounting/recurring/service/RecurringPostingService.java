@@ -75,6 +75,22 @@ public class RecurringPostingService {
         return posted;
     }
 
+    /** Posts exactly the next occurrence now, whatever its scheduled posting date. */
+    @Transactional
+    public void postNext(Long id) {
+        Long tenantId = TenantContext.get();
+        RecurringTransaction rt = repository.findByIdAndTenantId(id, tenantId)
+                .orElseThrow(() -> new EntityNotFoundException("Recurring transaction not found: " + id));
+        if (rt.getStatus() != RecurringStatus.ACTIVE) {
+            throw new IllegalStateException("Only an active recurring transaction can create its next transaction");
+        }
+        String result = postOccurrence(rt, rt.getNextDate());
+        rt.setLastRunDate(LocalDate.now());
+        rt.setLastRunMessage(result);
+        advance(rt);
+        repository.save(rt);
+    }
+
     /** Marks a failed run (own transaction so it survives the rollback of the failed one). */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void recordFailure(Long id, LocalDate today, String message) {
@@ -96,7 +112,7 @@ public class RecurringPostingService {
         switch (rt.getType()) {
             case CHARGE -> {
                 invoiceService.create(unit.getId(), new CreateInvoiceRequest(
-                        date, date,
+                        date, date.plusDays(rt.getPaymentDueDays()),
                         List.of(new InvoiceLineItemRequest(label, rt.getIncomeAccountId(), rt.getAmount())),
                         "Recurring charge #" + rt.getId()));
                 return "POSTED: charge of " + rt.getAmount() + " dated " + date;

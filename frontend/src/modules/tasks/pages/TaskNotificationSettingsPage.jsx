@@ -5,7 +5,7 @@ import { toast } from "react-toastify";
 import { getNotificationSettings, saveNotificationSettings, errorMessage } from "../api/tasksApi";
 import { inputCls } from "./TaskFormPage";
 
-export default function TaskNotificationSettingsPage() {
+export default function TaskNotificationSettingsPage({ onBack }) {
   const navigate = useNavigate();
   const [groups, setGroups] = useState([]);
   const [values, setValues] = useState({});
@@ -38,8 +38,8 @@ export default function TaskNotificationSettingsPage() {
 
   return (
     <div className="max-w-3xl">
-      <button onClick={() => navigate("/dashboard/tasks")} className="flex items-center gap-1 text-sm text-gray-600 hover:text-gray-900 mb-3">
-        <ChevronLeft size={14} /> Back to Tasks
+      <button onClick={() => (onBack ? onBack() : navigate("/dashboard/tasks"))} className="flex items-center gap-1 text-sm text-gray-600 hover:text-gray-900 mb-3">
+        <ChevronLeft size={14} /> {onBack ? "Back" : "Back to Tasks"}
       </button>
       <h1 className="text-2xl font-semibold text-gray-900 mb-4">Notification Settings</h1>
 
@@ -83,7 +83,7 @@ export default function TaskNotificationSettingsPage() {
 
         {!loading && (
           <div className="px-6 py-4 border-t border-gray-300 flex justify-end bg-gray-50">
-            <button onClick={save} disabled={saving} className="px-5 py-2 text-sm bg-gray-900 text-white rounded hover:bg-gray-700 disabled:opacity-60">
+            <button onClick={save} disabled={saving} className="px-5 py-2 text-sm bg-[var(--color-primary)] text-white rounded hover:bg-[var(--color-primary-hover)] disabled:opacity-60">
               {saving ? "Saving..." : "Save Settings"}
             </button>
           </div>

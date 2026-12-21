@@ -1,4 +1,7 @@
+import NotesPanel from "../components/NotesPanel";
+import FilesPanel from "../components/FilesPanel";
 import React, { useState, useEffect } from "react";
+import { formatPhone } from "@/shared/utils/phone";
 import { useParams, useNavigate } from "react-router-dom";
 import { MoreVertical, Plus, Pencil, Eye, DollarSign } from "lucide-react";
 import { toast } from "react-toastify";
@@ -233,7 +236,7 @@ export default function UnitView() {
                     </td>
 
                     <td className="border-r border-gray-200 p-4 text-sm text-center text-gray-600">
-                      {owner.phone || "—"}
+                      {formatPhone(owner.phone) || "—"}
                     </td>
 
                     <td className="border-r border-gray-200 p-4 text-center">
@@ -281,6 +284,10 @@ export default function UnitView() {
             </tbody>
           </table>
         </div>
+      </div>
+      <div className="mt-6 space-y-6">
+        <NotesPanel type="unit" id={unitId} label={`Unit ${unit?.unitNumber || ""}`} />
+        <FilesPanel type="unit" id={unitId} label={`Unit ${unit?.unitNumber || ""}`} />
       </div>
     </div>
   );

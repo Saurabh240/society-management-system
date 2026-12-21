@@ -22,7 +22,7 @@ public class CurrentUserService {
         if (auth == null || tenantId == null) {
             throw new IllegalStateException("No signed-in user");
         }
-        return userRepository.findByEmailAndTenantId(auth.getName(), tenantId)
+        return userRepository.findByEmailIgnoreCaseAndTenantId(auth.getName(), tenantId)
                 .orElseThrow(() -> new EntityNotFoundException("User not found: " + auth.getName()));
     }
 }

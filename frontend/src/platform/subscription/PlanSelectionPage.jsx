@@ -124,7 +124,7 @@ export default function PlanSelectionPage() {
           <button
             onClick={chooseFree}
             disabled={busy !== null || (currentPlan && currentPlan !== "FREE")}
-            className="w-full py-2.5 rounded-xl font-semibold text-sm bg-gray-800 hover:bg-gray-700 text-white disabled:opacity-50">
+            className="w-full py-2.5 rounded-xl font-semibold text-sm bg-[var(--color-primary)] hover:bg-[var(--color-primary-hover)] text-white disabled:opacity-50">
             {busy === "FREE" ? "Setting up..." : currentPlan === "FREE" ? "Current plan" : "Select Free"}
           </button>
         </div>
@@ -159,7 +159,7 @@ export default function PlanSelectionPage() {
                 type="number" min={1}
                 value={units[plan]}
                 onChange={(e) => setUnits((u) => ({ ...u, [plan]: e.target.value }))}
-                className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm mb-2 focus:outline-none focus:ring-2 focus:ring-gray-800"
+                className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm mb-2 focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]"
               />
               <p className="text-xs text-gray-500 mb-4">
                 {n > 0 ? <>After the trial: <strong>{money(n * prices[plan])}</strong> / month for {n} unit{n === 1 ? "" : "s"}</> : "Enter your number of units"}

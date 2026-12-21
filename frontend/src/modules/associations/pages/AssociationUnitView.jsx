@@ -1,4 +1,7 @@
+import NotesPanel from "../components/NotesPanel";
+import FilesPanel from "../components/FilesPanel";
 import React, { useState, useEffect } from "react";
+import { formatPhone } from "@/shared/utils/phone";
 import { useParams, useNavigate } from "react-router-dom";
 import { MoreVertical, Plus, Pencil, Eye } from "lucide-react";
 import { toast } from "react-toastify";
@@ -203,7 +206,7 @@ export default function AssociationUnitView() {
               </div>
               <div>
                 <label className="text-xs font-semibold text-gray-500 uppercase tracking-wider">Phone</label>
-                <p className="mt-1 text-gray-900">{unit.renterPhone || "—"}</p>
+                <p className="mt-1 text-gray-900">{formatPhone(unit.renterPhone) || "—"}</p>
               </div>
             </div>
           </Card.Content>
@@ -261,7 +264,7 @@ export default function AssociationUnitView() {
                       {owner.email || "—"}
                     </td>
                     <td className="border-r border-gray-200 p-4 text-sm text-center text-gray-600">
-                      {owner.phone || "—"}
+                      {formatPhone(owner.phone) || "—"}
                     </td>
                     <td className="border-r border-gray-200 p-4 text-center">
                       <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold uppercase ${owner.isBoardMember ? "bg-blue-100 text-blue-700" : "bg-gray-100 text-gray-600"}`}>
@@ -303,6 +306,10 @@ export default function AssociationUnitView() {
             </tbody>
           </table>
         </div>
+      </div>
+      <div className="mt-6 space-y-6">
+        <NotesPanel type="unit" id={currentUnitId} label={`Unit ${unit.unitNumber || ""}`} />
+        <FilesPanel type="unit" id={currentUnitId} label={`Unit ${unit.unitNumber || ""}`} />
       </div>
     </div>
   );

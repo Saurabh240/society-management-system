@@ -1,5 +1,6 @@
 import { useState } from "react";
 import useModules from "../subscription/useModules";
+import useMyAccess from "@/modules/settings/hooks/useMyAccess";
 import { NavLink, useLocation } from "react-router-dom";
 import {
   Home,
@@ -32,12 +33,20 @@ const activeStyle = ({ isActive }) =>
     isActive ? { color: "var(--color-primary)" } : {};
 
 function NavContent({ role, accountingOpen, reportsOpen, tasksOpen, onLinkClick }) {
-  const { isOn, communicationOn } = useModules();
+  const { isOn: moduleOn, communicationOn: commOn } = useModules();
+  const { can } = useMyAccess(role);
+  const isOn = (m) => moduleOn(m) && (m !== "associations" || can("associations") || can("units") || can("owners"))
+      && (m !== "accounting" || can("accounting") || can("coa") || can("ledger") || can("banking") || can("bills") || can("budgets"))
+      && (m !== "maintenance" || can("maintenance"))
+      && (m !== "reports" || can("reports") || can("financialReports"));
+  const communicationOn = commOn && can("communication");
   return (
       <>
+        {can("dashboard") && (
         <NavLink to="/dashboard" end className={linkClass} style={activeStyle} onClick={onLinkClick}>
           <Home size={18} /> Dashboard
         </NavLink>
+        )}
 
         {role === "PLATFORM_ADMIN" && (
             <>
@@ -59,15 +68,21 @@ function NavContent({ role, accountingOpen, reportsOpen, tasksOpen, onLinkClick 
             <>
               {/* Associations */}
               {isOn("associations") && (<>
+              {can("associations") && (
               <NavLink to="/dashboard/associations" end className={linkClass} style={activeStyle} onClick={onLinkClick}>
                 <Building2 size={18} /> Associations
               </NavLink>
+              )}
+              {can("units") && (
               <NavLink to="/dashboard/associations/units" className={subLinkClass} style={activeStyle} onClick={onLinkClick}>
                 <DoorOpen size={16} /> Association Units
               </NavLink>
+              )}
+              {can("owners") && (
               <NavLink to="/dashboard/associations/accounts" className={subLinkClass} style={activeStyle} onClick={onLinkClick}>
                 <CreditCard size={16} /> Ownership Accounts
               </NavLink>
+              )}
               </>)}
 
               {/* Accounting */}
@@ -77,11 +92,12 @@ function NavContent({ role, accountingOpen, reportsOpen, tasksOpen, onLinkClick 
                 </NavLink>
                 {accountingOpen && (
                     <div className="mt-1 space-y-1">
-                      <NavLink to="/dashboard/accounting/chart-of-accounts" className={subLinkClass} style={activeStyle} onClick={onLinkClick}>Chart of Accounts</NavLink>
-                      <NavLink to="/dashboard/accounting/general-ledger"    className={subLinkClass} style={activeStyle} onClick={onLinkClick}>General Ledger</NavLink>
-                      <NavLink to="/dashboard/accounting/banking"           className={subLinkClass} style={activeStyle} onClick={onLinkClick}>Banking</NavLink>
-                      <NavLink to="/dashboard/accounting/bills"             className={subLinkClass} style={activeStyle} onClick={onLinkClick}>Bills</NavLink>
-                      <NavLink to="/dashboard/accounting/budgets"           className={subLinkClass} style={activeStyle} onClick={onLinkClick}>Budgets</NavLink>
+                      {can("coa") && <NavLink to="/dashboard/accounting/chart-of-accounts" className={subLinkClass} style={activeStyle} onClick={onLinkClick}>Chart of Accounts</NavLink>}
+                      {can("ledger") && <NavLink to="/dashboard/accounting/general-ledger"    className={subLinkClass} style={activeStyle} onClick={onLinkClick}>General Ledger</NavLink>}
+                      {can("ledger") && <NavLink to="/dashboard/accounting/recurring"         className={subLinkClass} style={activeStyle} onClick={onLinkClick}>Recurring Transactions</NavLink>}
+                      {can("banking") && <NavLink to="/dashboard/accounting/banking"           className={subLinkClass} style={activeStyle} onClick={onLinkClick}>Banking</NavLink>}
+                      {can("bills") && <NavLink to="/dashboard/accounting/bills"             className={subLinkClass} style={activeStyle} onClick={onLinkClick}>Bills</NavLink>}
+                      {can("budgets") && <NavLink to="/dashboard/accounting/budgets"           className={subLinkClass} style={activeStyle} onClick={onLinkClick}>Budgets</NavLink>}
                     </div>
                 )}
               </div>)}
@@ -111,7 +127,6 @@ function NavContent({ role, accountingOpen, reportsOpen, tasksOpen, onLinkClick 
                       <NavLink to="/dashboard/tasks/add"           className={subLinkClass} style={activeStyle} onClick={onLinkClick}>Add Task</NavLink>
                       <NavLink to="/dashboard/tasks/recurring/add" className={subLinkClass} style={activeStyle} onClick={onLinkClick}>Add Recurring Task</NavLink>
                       <NavLink to="/dashboard/tasks/categories"    className={subLinkClass} style={activeStyle} onClick={onLinkClick}>Manage Categories</NavLink>
-                      <NavLink to="/dashboard/tasks/notifications" className={subLinkClass} style={activeStyle} onClick={onLinkClick}>Notification Settings</NavLink>
                     </div>
                   )}
                 </div>
@@ -125,13 +140,13 @@ function NavContent({ role, accountingOpen, reportsOpen, tasksOpen, onLinkClick 
                 {reportsOpen && (
                     <div className="mt-1 space-y-1">
                       {/* Association sub-link — navigates to association reports index */}
-                      <NavLink to="/dashboard/reports/association" className={subLinkClass} style={activeStyle} onClick={onLinkClick}>
+                      {can("reports") && <NavLink to="/dashboard/reports/association" className={subLinkClass} style={activeStyle} onClick={onLinkClick}>
                         Association
-                      </NavLink>
+                      </NavLink>}
                       {/* Financial sub-link — navigates to financial reports index */}
-                      <NavLink to="/dashboard/reports/financial"   className={subLinkClass} style={activeStyle} onClick={onLinkClick}>
+                      {can("financialReports") && <NavLink to="/dashboard/reports/financial"   className={subLinkClass} style={activeStyle} onClick={onLinkClick}>
                         Financial
-                      </NavLink>
+                      </NavLink>}
                     </div>
                 )}
               </div>)}
@@ -175,6 +190,10 @@ const Sidebar = ({ viewMode = false }) => {
             <NavLink to="/dashboard/settings" className={linkClass} style={activeStyle}>
               <Settings size={18} /> Settings
             </NavLink>
+            <div className="mt-1 space-y-1">
+              <NavLink to="/dashboard/application-settings" end className={subLinkClass} style={activeStyle}>Application Settings</NavLink>
+              <NavLink to="/dashboard/application-settings/notifications" className={subLinkClass} style={activeStyle}>Notification Settings</NavLink>
+            </div>
           </div>
         </div>
 
@@ -211,6 +230,8 @@ const Sidebar = ({ viewMode = false }) => {
                   <NavLink to="/dashboard/settings" className={linkClass} style={activeStyle} onClick={() => setMobileOpen(false)}>
                     <Settings size={18} /> Settings
                   </NavLink>
+                  <NavLink to="/dashboard/application-settings" end className={subLinkClass} style={activeStyle} onClick={() => setMobileOpen(false)}>Application Settings</NavLink>
+                  <NavLink to="/dashboard/application-settings/notifications" className={subLinkClass} style={activeStyle} onClick={() => setMobileOpen(false)}>Notification Settings</NavLink>
                 </div>
               </div>
             </>

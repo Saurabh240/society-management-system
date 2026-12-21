@@ -32,4 +32,6 @@ public record OwnerDetailedResponse(
         @Schema(description = "Whether the owner is a board member") Boolean isBoardMember,
         @Schema(description = "Board designation") BoardDesignation designation,
         @Schema(description = "Board member term start date") LocalDate termStartDate,
-        @Schema(description = "Board member term end date") LocalDate termEndDate) {}
+        @Schema(description = "Board member term end date") LocalDate termEndDate,
+        @Schema(description = "Ownership period start") LocalDate ownershipStartDate,
+        @Schema(description = "Ownership period end") LocalDate ownershipEndDate) {}

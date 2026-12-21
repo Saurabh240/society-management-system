@@ -93,7 +93,13 @@ public record OwnerSaveRequest(
         LocalDate termEndDate,
 
         @Schema(description = "Is primary owner?", example = "false")
-        Boolean isPrimary
+        Boolean isPrimary,
+
+        @Schema(description = "Ownership period start date (defaults to today)")
+        LocalDate ownershipStartDate,
+
+        @Schema(description = "Ownership period end date — leave empty while the owner is still associated")
+        LocalDate ownershipEndDate
 ) {
     public OwnerSaveRequest {
         if (isBoardMember == null) isBoardMember = false;

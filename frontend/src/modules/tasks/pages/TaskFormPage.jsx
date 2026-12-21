@@ -7,7 +7,7 @@ import {
 } from "../api/tasksApi";
 
 export const inputCls =
-  "w-full border border-gray-300 rounded px-3 py-2 text-sm bg-white focus:outline-none focus:ring-1 focus:ring-gray-800";
+  "w-full border border-gray-300 rounded px-3 py-2 text-sm bg-white focus:outline-none focus:ring-1 focus:ring-[var(--color-primary)]";
 export const labelCls = "block text-sm text-gray-800 mb-1";
 
 /** Add Task / Edit Task (same form). */
@@ -21,7 +21,7 @@ export default function TaskFormPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [form, setForm] = useState({
-    title: "", description: "", categoryId: "", priority: "MEDIUM", assignedToUserId: "", dueDate: "",
+    title: "", description: "", categoryId: "", priority: "MEDIUM", assignedToUserId: "", dueDate: new Date().toLocaleDateString("en-CA"),
   });
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
 
@@ -121,7 +121,7 @@ export default function TaskFormPage() {
         </div>
         <div className="flex justify-end gap-3 pt-3">
           <button type="button" onClick={() => navigate("/dashboard/tasks")} className="px-5 py-2 text-sm border border-gray-300 rounded hover:bg-gray-50">Cancel</button>
-          <button type="submit" disabled={saving || loading} className="px-5 py-2 text-sm bg-gray-900 text-white rounded hover:bg-gray-700 disabled:opacity-60">
+          <button type="submit" disabled={saving || loading} className="px-5 py-2 text-sm bg-[var(--color-primary)] text-white rounded hover:bg-[var(--color-primary-hover)] disabled:opacity-60">
             {saving ? "Saving..." : editing ? "Save Task" : "Create Task"}
           </button>
         </div>

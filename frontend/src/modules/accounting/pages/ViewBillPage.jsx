@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
+import AttachmentViewer from "@/shared/components/AttachmentViewer";
 import { getBillById, getBillAttachments, downloadBillAttachment, getBills } from "../api/accountingApi";
 import DetailNav from "@/shared/components/DetailNav";
 import useSiblingNav from "@/shared/hooks/useSiblingNav";
@@ -39,6 +40,9 @@ export default function ViewBillPage() {
     fetchBill();
   }, [id]);
 
+  const [viewing, setViewing] = useState(null);
+  const closeViewer = () => { if (viewing?.url) URL.revokeObjectURL(viewing.url); setViewing(null); };
+
   const handleDownloadAttachment = async (att) => {
     const fileName = att.originalFilename || att.fileName || att.originalName || att.name || "attachment";
     const targetBillId = id || bill?.id || att.billId;
@@ -51,16 +55,7 @@ export default function ViewBillPage() {
         const res = await downloadBillAttachment(targetBillId, att.id);
         const contentType = att.contentType || res.headers["content-type"] || "application/octet-stream";
         const blob = new Blob([res.data], { type: contentType });
-        const blobUrl = URL.createObjectURL(blob);
-        
-        const link = document.createElement("a");
-        link.href = blobUrl;
-        link.download = fileName;
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
-        URL.revokeObjectURL(blobUrl);
-        toast.success(`Downloaded ${fileName}`);
+        setViewing({ name: fileName, type: contentType, url: URL.createObjectURL(blob) });
         return;
       }
 
@@ -148,6 +143,8 @@ export default function ViewBillPage() {
           </table>
         </div>
 
+        <AttachmentViewer viewing={viewing} onClose={closeViewer} />
+
         {/* Attachments */}
         <div>
           <h3 className="font-semibold text-base mb-2">Attachments ({attachments.length})</h3>
@@ -171,7 +168,7 @@ export default function ViewBillPage() {
                   </div>
                   <span className="text-xs text-blue-700 font-semibold bg-blue-50 px-2.5 py-1 rounded shrink-0 flex items-center gap-1 group-hover:bg-blue-100">
                     <Download size={14} />
-                    {downloadingId === att.id ? "Downloading..." : "Download / View"}
+                    {downloadingId === att.id ? "Opening..." : "View"}
                   </span>
                 </button>
               ))}

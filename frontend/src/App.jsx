@@ -8,12 +8,14 @@ import ProtectedRoute from "./platform/routing/ProtectedRoute";
 import DashboardRoot from "./platform/dashboard/DashboardRoot";
 import DashboardHome from "./platform/dashboard/DashboardHome";
 import TenantList from "./platform/tenant/TenantList";
+import MaintenancePage from "./platform/admin/MaintenancePage";
 import SubscriptionList from "./platform/tenant/SubscriptionList";
 import { associationRoutes } from "./modules/associations/routes";
 import { ownershipRoutes } from "./modules/ownership/routes";
 import { communicationRoutes } from "./modules/communication/routes";
 import {accountingRoutes} from "./modules/accounting/routes";
 import { settingsRoutes } from "./modules/settings/routes";
+import { applicationSettingsRoutes } from "./modules/settings/pages/appSettingsRoutes";
 import { maintenanceRoutes } from "./modules/maintenance/routes";
 import { helpRoutes } from "./modules/help/routes";
 import LandingPage from "./platform/landing/LandingPage";
@@ -76,6 +78,15 @@ export default function App() {
           />
 
           <Route
+            path="maintenance-notices"
+            element={
+              <ProtectedRoute allowedRoles={["PLATFORM_ADMIN"]}>
+                <MaintenancePage />
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
             path="demo-requests"
             element={
               <ProtectedRoute allowedRoles={["PLATFORM_ADMIN"]}>
@@ -102,6 +113,7 @@ export default function App() {
 
           {/* Settings */}
           {settingsRoutes}
+          {applicationSettingsRoutes}
             {/* Help */}
             {helpRoutes}
             {/* Tasks */}

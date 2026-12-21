@@ -30,14 +30,14 @@ public interface OwnerRepository extends JpaRepository<Owner, Long> {
             u.id,
             u.unitNumber,
             o.email,
-            o.phone
+            o.phone,
+            uo.isActive
         )
         FROM UnitOwner uo
         JOIN uo.owner o
         JOIN uo.unit u
         JOIN u.association a
         WHERE o.tenantId = :tenantId
-        AND uo.isActive = true
     """)
     List<OwnerUnitRowResponse> findOwnerUnitsByTenant(@Param("tenantId") Long tenantId);
 

@@ -84,7 +84,7 @@ export default function DemoRequestsPage() {
   };
 
   const shown = rows.filter((r) => filter === "ALL" || r.status === filter);
-  const input = "w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-gray-800";
+  const input = "w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]";
   const canApprove = selected && (selected.status === "NEW" || selected.status === "CONTACTED") && !selected.tenantId;
 
   return (
@@ -172,7 +172,7 @@ export default function DemoRequestsPage() {
 
             <div className="flex justify-end gap-3 pt-2">
               <button onClick={() => setSelected(null)} disabled={busy} className="px-4 py-2 text-sm rounded-lg border border-gray-300">Close</button>
-              <button onClick={save} disabled={busy} className="px-4 py-2 text-sm rounded-lg bg-gray-900 text-white disabled:opacity-60">Save</button>
+              <button onClick={save} disabled={busy} className="px-4 py-2 text-sm rounded-lg bg-[var(--color-primary)] text-white disabled:opacity-60">Save</button>
             </div>
           </div>
         </div>
@@ -196,7 +196,7 @@ export default function DemoRequestsPage() {
               <div><span className="text-gray-500">Expires:</span> {fmt(result.expiresAt)}</div>
             </div>
             <div className="flex justify-end">
-              <button onClick={() => setResult(null)} className="px-4 py-2 text-sm rounded-lg bg-gray-900 text-white">Done</button>
+              <button onClick={() => setResult(null)} className="px-4 py-2 text-sm rounded-lg bg-[var(--color-primary)] text-white">Done</button>
             </div>
           </div>
         </div>

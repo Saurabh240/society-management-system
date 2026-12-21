@@ -74,6 +74,12 @@ public class UnitOwner extends BaseEntity {
         @Column
         private LocalDate termEndDate;
 
+        @Column(name = "ownership_start_date")
+        private LocalDate ownershipStartDate;
+
+        @Column(name = "ownership_end_date")
+        private LocalDate ownershipEndDate;
+
         @Column(nullable = false)
         @Builder.Default
         private boolean isActive = true;
@@ -96,10 +102,9 @@ public class UnitOwner extends BaseEntity {
                 if (this.designation == null) {
                         throw new OwnerExceptions("Designation is required for board members", HttpStatus.BAD_REQUEST);
                 }
-                if (this.termStartDate == null || this.termEndDate == null) {
-                        throw new OwnerExceptions("Term start and end dates are required for board members", HttpStatus.BAD_REQUEST);
-                }
-                if (this.termEndDate.isBefore(this.termStartDate)) {
+                // Term dates are optional; only compare them when both are given.
+                if (this.termStartDate != null && this.termEndDate != null
+                                && this.termEndDate.isBefore(this.termStartDate)) {
                         throw new OwnerExceptions("Term end date cannot be before start date", HttpStatus.BAD_REQUEST);
                 }
         }

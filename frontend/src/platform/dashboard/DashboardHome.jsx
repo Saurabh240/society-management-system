@@ -66,33 +66,6 @@ function TenantDashboard({ viewing }) {
         <NumberCard label="Active Maintenance" value={summary?.activeMaintenance} />
       </div>
 
-      <div>
-        <h3 className="text-lg text-gray-800 mb-3">Recent Activity</h3>
-        <div className="bg-white border border-gray-200 rounded-lg overflow-x-auto">
-          <table className="w-full min-w-[520px] text-sm">
-            <thead className="bg-gray-50 border-b border-gray-200">
-              <tr>
-                <th className="text-left font-medium text-gray-600 px-4 py-3 w-36">Date</th>
-                <th className="text-left font-medium text-gray-600 px-4 py-3">Activity</th>
-                <th className="text-left font-medium text-gray-600 px-4 py-3 w-48">User</th>
-              </tr>
-            </thead>
-            <tbody>
-              {summary && summary.recentActivity.length === 0 && (
-                <tr><td colSpan={3} className="px-4 py-6 text-center text-gray-500">No activity yet.</td></tr>
-              )}
-              {(summary?.recentActivity || []).map((a, i) => (
-                <tr key={i} className="border-b border-gray-100 last:border-0">
-                  <td className="px-4 py-3 text-gray-700">{fmtDate(a.date)}</td>
-                  <td className="px-4 py-3 text-gray-800">{a.activity}</td>
-                  <td className="px-4 py-3 text-gray-700">{a.user}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
-
       {!viewing && (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           <StatCard
@@ -121,6 +94,33 @@ function TenantDashboard({ viewing }) {
           />
         </div>
       )}
+
+      <div>
+        <h3 className="text-lg text-gray-800 mb-3">Recent Activity</h3>
+        <div className="bg-white border border-gray-200 rounded-lg overflow-x-auto">
+          <table className="w-full min-w-[520px] text-sm">
+            <thead className="bg-gray-50 border-b border-gray-200">
+              <tr>
+                <th className="text-left font-medium text-gray-600 px-4 py-3 w-36">Date</th>
+                <th className="text-left font-medium text-gray-600 px-4 py-3">Activity</th>
+                <th className="text-left font-medium text-gray-600 px-4 py-3 w-48">User</th>
+              </tr>
+            </thead>
+            <tbody>
+              {summary && summary.recentActivity.length === 0 && (
+                <tr><td colSpan={3} className="px-4 py-6 text-center text-gray-500">No activity yet.</td></tr>
+              )}
+              {(summary?.recentActivity || []).map((a, i) => (
+                <tr key={i} className="border-b border-gray-100 last:border-0">
+                  <td className="px-4 py-3 text-gray-700">{fmtDate(a.date)}</td>
+                  <td className="px-4 py-3 text-gray-800">{a.activity}</td>
+                  <td className="px-4 py-3 text-gray-700">{a.user}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
     </div>
   );
 }

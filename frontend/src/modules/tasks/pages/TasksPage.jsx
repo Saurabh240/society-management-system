@@ -21,7 +21,6 @@ const StatusIcon = ({ status }) => {
 const SHORTCUTS = [
   { title: "Add Recurring Task", sub: "Create tasks that repeat automatically", to: "/dashboard/tasks/recurring/add" },
   { title: "Manage Categories", sub: "Organize tasks by category", to: "/dashboard/tasks/categories" },
-  { title: "Notification Settings", sub: "Configure task and activity alerts", to: "/dashboard/tasks/notifications" },
 ];
 
 export default function TasksPage() {
@@ -82,7 +81,7 @@ export default function TasksPage() {
         <h1 className="text-2xl font-semibold text-gray-900">Tasks</h1>
         <button
           onClick={() => navigate("/dashboard/tasks/add")}
-          className="flex items-center gap-1 bg-gray-900 text-white text-sm px-4 py-2 rounded hover:bg-gray-700"
+          className="flex items-center gap-1 bg-[var(--color-primary)] text-white text-sm px-4 py-2 rounded hover:bg-[var(--color-primary-hover)]"
         >
           <Plus size={14} /> Add Task
         </button>

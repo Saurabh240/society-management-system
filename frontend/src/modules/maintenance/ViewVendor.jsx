@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import { formatPhone } from "@/shared/utils/phone";
 import { useNavigate, useParams } from "react-router-dom";
 import { toast } from "react-toastify";
 import { Loader2, Pencil, Trash2 } from "lucide-react";
@@ -113,9 +114,9 @@ export default function ViewVendor() {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-y-6">
           <DataField label="Primary Email:" value={vendor?.email} />
           <DataField label="Alternative Email:" value={vendor?.altEmail} />
-          <DataField label="Mobile Phone:" value={vendor?.mobilePhone} />
-          <DataField label="Work Phone:" value={vendor?.workPhone} />
-          <DataField label="Home Phone:" value={vendor?.homePhone} />
+          <DataField label="Mobile Phone:" value={formatPhone(vendor?.mobilePhone)} />
+          <DataField label="Work Phone:" value={formatPhone(vendor?.workPhone)} />
+          <DataField label="Home Phone:" value={formatPhone(vendor?.homePhone)} />
           <DataField label="Website:" value={vendor?.website} />
         </div>
 
@@ -135,7 +136,7 @@ export default function ViewVendor() {
         <SectionHeader title="Tax Information" />
         <div className="grid grid-cols-1 md:grid-cols-2 gap-y-6">
           <DataField label="Tax Identity Type:" value={vendor?.taxIdentityType} />
-          <DataField label="Taxpayer ID:" value={vendor?.taxPayerId} />
+          <DataField label={vendor?.taxIdentityType === "SSN" ? "SSN:" : "EIN:"} value={vendor?.taxPayerId} />
         </div>
 
         {/* Insurance Details */}

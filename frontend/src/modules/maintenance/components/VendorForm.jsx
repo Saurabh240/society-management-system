@@ -4,6 +4,7 @@ import { Save } from "lucide-react";
 
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
+import PhoneInput from "@/components/ui/PhoneInput";
 import Select from "@/components/ui/Select";
 import StateSelect, { isValidZipCode } from "@/shared/components/StateSelect";
 import { getCoaList } from "@/modules/accounting/api/accountingApi";
@@ -203,9 +204,9 @@ export default function VendorForm({ initialData, onSubmit, onCancel, submitLabe
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <Input label="Primary Email" type="email" name="primaryEmail" required value={formData.primaryEmail} onChange={handleChange} />
             <Input label="Alternative Email" type="email" name="altEmail" value={formData.altEmail} onChange={handleChange} />
-            <Input label="Mobile Phone" name="mobilePhone" value={formData.mobilePhone} onChange={handleChange} />
-            <Input label="Work Phone" name="workPhone" value={formData.workPhone} onChange={handleChange} />
-            <Input label="Home Phone" name="homePhone" value={formData.homePhone} onChange={handleChange} />
+            <PhoneInput label="Mobile Phone" name="mobilePhone" value={formData.mobilePhone} onChange={handleChange} />
+            <PhoneInput label="Work Phone" name="workPhone" value={formData.workPhone} onChange={handleChange} />
+            <PhoneInput label="Home Phone" name="homePhone" value={formData.homePhone} onChange={handleChange} />
             <Input label="Website" name="website" placeholder="www.example.com" value={formData.website} onChange={handleChange} />
           </div>
         </section>
@@ -240,13 +241,12 @@ export default function VendorForm({ initialData, onSubmit, onCancel, submitLabe
               options={[
                 { value: "", label: "-- Select Type --" },
                 { value: "EIN", label: "EIN" },
-                { value: "SSN", label: "SSN" },
-                { value: "TID", label: "Taxpayer ID" }
+                { value: "SSN", label: "SSN" }
               ]}
               value={formData.taxIdentityType}
               onChange={handleChange}
             />
-            <Input label="Taxpayer ID" name="taxPayerId" value={formData.taxPayerId} onChange={handleChange} placeholder="XX-XXXXXXX" />
+            <Input label={formData.taxIdentityType === "SSN" ? "SSN" : formData.taxIdentityType === "EIN" ? "EIN" : "EIN / SSN"} name="taxPayerId" value={formData.taxPayerId} onChange={handleChange} placeholder={formData.taxIdentityType === "SSN" ? "XXX-XX-XXXX" : "XX-XXXXXXX"} />
           </div>
         </section>
 

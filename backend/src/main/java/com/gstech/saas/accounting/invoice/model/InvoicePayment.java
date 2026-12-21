@@ -37,6 +37,10 @@ public class InvoicePayment extends BaseEntity {
 
     private String memo;
 
+    /** Journal entry that booked this payment (links ledger rows back to the payment). */
+    @Column(name = "journal_id")
+    private Long journalId;
+
     @Column(name = "idempotency_key")
     private String idempotencyKey;
 }

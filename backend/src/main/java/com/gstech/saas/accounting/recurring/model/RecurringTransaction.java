@@ -65,6 +65,11 @@ public class RecurringTransaction extends BaseEntity {
     @Column(nullable = false)
     private int postDaysInAdvance;
 
+    /** CHARGE only: invoice is due this many days after the transaction date. */
+    @Column(name = "payment_due_days", nullable = false)
+    @Builder.Default
+    private int paymentDueDays = 0;
+
     @Column(nullable = false)
     private LocalDate nextDate;
 

@@ -67,7 +67,8 @@ public class PlatformPermissionInterceptor implements HandlerInterceptor {
         if (path.startsWith("/platform/admin/dashboard")) return "dashboard";
         if (path.startsWith("/platform/admin/subscriptions") || path.startsWith("/subscription")) return "subscriptions";
         if (path.startsWith("/platform/admin/tenants") || path.startsWith("/platform/tenants")
-                || path.startsWith("/platform/demo")) return "tenants";
+                || path.startsWith("/platform/demo")
+                || path.startsWith("/platform/admin/maintenance")) return "tenants";
         if (path.startsWith("/platform/admin/users") || path.startsWith("/platform/admin/roles")) return "settings";
         return null; // /platform/admin/me/** and anything else
     }

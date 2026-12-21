@@ -234,7 +234,7 @@ const handleSendOrSchedule = async () => {
               {mode === "edit" ? "Save Changes" : "Save Message"}
             </button>
             {mode !== "edit" && (
-              <button onClick={handleSendOrSchedule} className="px-4 py-2 text-sm text-white rounded bg-[#122755] hover:opacity-90">
+              <button onClick={handleSendOrSchedule} className="px-4 py-2 text-sm text-white rounded bg-[var(--color-primary)] hover:bg-[var(--color-primary-hover)]">
                 {sendLabel}
               </button>
             )}

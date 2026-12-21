@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { formatPhone } from "@/shared/utils/phone";
 import { useNavigate } from "react-router-dom";
 import { toast } from "react-toastify";
 import { MoreVertical, Eye, Pencil, Loader2 } from "lucide-react";
@@ -110,7 +111,7 @@ export default function AssociationBoard({ associationId }) {
                 </td>
 
                 <td className="border-r border-gray-200 p-4 text-center text-sm text-gray-600">
-                  {member.phone}
+                  {formatPhone(member.phone)}
                 </td>
 
                 <td className={`p-4 text-center ${index === members.length - 1 ? "rounded-br-xl" : ""}`}>

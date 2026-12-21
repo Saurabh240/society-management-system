@@ -1,10 +1,16 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useParams, useNavigate, useLocation, Link } from 'react-router-dom';
-import { ChevronLeft, Plus, X, DollarSign } from "lucide-react";
+import { ChevronLeft, X, ArrowUp, ArrowDown, MoreVertical } from "lucide-react";
 import { toast } from 'react-toastify';
-import { getUnitLedgerSummary, getUnitLedgerTransactions, recordUnitPayment } from '../unitLedgerApi';
+import ReactDOM from 'react-dom';
+import { getUnitLedgerSummary, getUnitLedgerTransactions, recordUnitPayment, deleteInvoice, downloadInvoicePdf } from '../unitLedgerApi';
+import InvoiceViewModal from '../components/InvoiceViewModal';
+import InvoiceEmailModal from '../components/InvoiceEmailModal';
+import PaymentEditModal from '../components/PaymentEditModal';
+import ConfirmDialog from '../components/ConfirmDialog';
 import { getUnitById } from '../unitApi';
 import { getAssociationById } from '../associationApi';
+import RecurringSection from '../components/RecurringSection';
 import { getBankAccounts } from '@/modules/accounting/api/accountingApi';
 import Card from "@/components/ui/Card";
 import Button from "@/components/ui/Button";
@@ -12,37 +18,32 @@ import Input from "@/components/ui/Input";
 import Select from "@/components/ui/Select";
 import StatCard from "@/components/ui/StatCard";
 import dayjs from "dayjs";
+import { fmtDate } from "@/shared/utils/dates";
 
-// Utility functions for Date Presets
+// Date range presets for the filter (US weeks start on Sunday)
 const getDatePresets = () => {
-  const now = new Date();
-  const year = now.getFullYear();
-  const month = now.getMonth();
-
-  const formatYYYYMMDD = (y, m, d) => {
-    const mm = String(m + 1).padStart(2, '0');
-    const dd = String(d).padStart(2, '0');
-    return `${y}-${mm}-${dd}`;
-  };
-
-  const startOfMonth = formatYYYYMMDD(year, month, 1);
-  const lastDayOfThisMonth = new Date(year, month + 1, 0).getDate();
-  const endOfMonth = formatYYYYMMDD(year, month, lastDayOfThisMonth);
-
-  const startOfLastMonth = formatYYYYMMDD(year, month - 1, 1);
-  const lastDayOfLastMonth = new Date(year, month, 0).getDate();
-  const endOfLastMonth = formatYYYYMMDD(year, month - 1, lastDayOfLastMonth);
-
-  const startOfYear = formatYYYYMMDD(year, 0, 1);
-  const endOfYear = formatYYYYMMDD(year, 11, 31);
-
+  const f = (d) => d.format('YYYY-MM-DD');
+  const now = dayjs();
+  const q = Math.floor(now.month() / 3);
+  const thisQ = now.month(q * 3).startOf('month');
+  const lastQ = thisQ.subtract(3, 'month');
   return {
-    'This Month': { from: startOfMonth, to: endOfMonth },
-    'Last Month': { from: startOfLastMonth, to: endOfLastMonth },
-    'This Year': { from: startOfYear, to: endOfYear },
-    'Custom': { from: '', to: '' }
+    'Today': { from: f(now), to: f(now) },
+    'Yesterday': { from: f(now.subtract(1, 'day')), to: f(now.subtract(1, 'day')) },
+    'This Week': { from: f(now.startOf('week')), to: f(now.endOf('week')) },
+    'Last Week': { from: f(now.subtract(1, 'week').startOf('week')), to: f(now.subtract(1, 'week').endOf('week')) },
+    'This Month': { from: f(now.startOf('month')), to: f(now.endOf('month')) },
+    'Last Month': { from: f(now.subtract(1, 'month').startOf('month')), to: f(now.subtract(1, 'month').endOf('month')) },
+    'This Quarter': { from: f(thisQ), to: f(thisQ.add(2, 'month').endOf('month')) },
+    'Last Quarter': { from: f(lastQ), to: f(lastQ.add(2, 'month').endOf('month')) },
+    'Current Year': { from: f(now.startOf('year')), to: f(now.endOf('year')) },
+    'Previous Year': { from: f(now.subtract(1, 'year').startOf('year')), to: f(now.subtract(1, 'year').endOf('year')) },
+    'All Time': { from: '', to: '' },
+    'Custom': { from: '', to: '' },
   };
 };
+
+const DATE_RANGE_LABELS = ['Today', 'Yesterday', 'This Week', 'Last Week', 'This Month', 'Last Month', 'This Quarter', 'Last Quarter', 'Current Year', 'Previous Year', 'All Time', 'Custom'];
 
 const UnitLedgerPage = () => {
   const { associationId, unitId } = useParams();
@@ -70,10 +71,21 @@ const UnitLedgerPage = () => {
   const [submittingPayment, setSubmittingPayment] = useState(false);
 
   // Filter States
-  const [dateRangePreset, setDateRangePreset] = useState('This Month');
-  const [fromDate, setFromDate] = useState(presets['This Month'].from);
-  const [toDate, setToDate] = useState(presets['This Month'].to);
+  const [dateRangePreset, setDateRangePreset] = useState('All Time');
+  const [fromDate, setFromDate] = useState(presets['All Time'].from);
+  const [toDate, setToDate] = useState(presets['All Time'].to);
   const [transactionType, setTransactionType] = useState('All Types');
+  // Filters only take effect when "Apply Filters" is clicked (Issue 19)
+  const [applied, setApplied] = useState({ from: presets['All Time'].from, to: presets['All Time'].to, type: 'All Types' });
+  const [dateSort, setDateSort] = useState('asc');
+  const [moreOpen, setMoreOpen] = useState(false);
+  // Row actions (Issue 21)
+  const [rowMenu, setRowMenu] = useState(null);       // { tx, top, right }
+  const [viewInvoiceId, setViewInvoiceId] = useState(null);
+  const [emailInvoiceId, setEmailInvoiceId] = useState(null);
+  const [editPaymentTx, setEditPaymentTx] = useState(null);
+  const [deleteTx, setDeleteTx] = useState(null);
+  const [deleting, setDeleting] = useState(false);
 
   // Fetch Fully Dynamic Page Context Metadata
   useEffect(() => {
@@ -107,9 +119,9 @@ const UnitLedgerPage = () => {
     setLoading(true);
     try {
       const params = {
-        from: fromDate || undefined,
-        to: toDate || undefined,
-        type: transactionType !== 'All Types' ? transactionType.toUpperCase() : undefined
+        from: applied.from || undefined,
+        to: applied.to || undefined,
+        type: applied.type !== 'All Types' ? applied.type.toUpperCase() : undefined
       };
       const res = await getUnitLedgerTransactions(unitId, params);
       setTransactions(res.data?.data?.content ?? []);
@@ -118,7 +130,7 @@ const UnitLedgerPage = () => {
     } finally {
       setLoading(false);
     }
-  }, [unitId, fromDate, toDate, transactionType]);
+  }, [unitId, applied]);
 
   // Initial Auto-fetch on mount
   useEffect(() => {
@@ -137,23 +149,52 @@ const UnitLedgerPage = () => {
 
   const handleApplyFilters = (e) => {
     e.preventDefault();
-    fetchTransactions();
+    setApplied({ from: fromDate, to: toDate, type: transactionType });
   };
 
   const handleResetFilters = () => {
-    setDateRangePreset('This Month');
-    setFromDate(presets['This Month'].from);
-    setToDate(presets['This Month'].to);
+    setDateRangePreset('All Time');
+    setFromDate(presets['All Time'].from);
+    setToDate(presets['All Time'].to);
     setTransactionType('All Types');
+    setApplied({ from: presets['All Time'].from, to: presets['All Time'].to, type: 'All Types' });
+  };
 
-    setLoading(true);
-    getUnitLedgerTransactions(unitId, {
-      from: presets['This Month'].from,
-      to: presets['This Month'].to
-    }).then(res => {
-      setTransactions(res.data?.data?.content ?? []);
-    }).catch(err => console.error(err))
-        .finally(() => setLoading(false));
+  const sortedTransactions = [...transactions].sort((a, b) => {
+    const c = String(a.date).localeCompare(String(b.date)) || (a.id - b.id);
+    return dateSort === 'asc' ? c : -c;
+  });
+
+  const reloadAll = async () => {
+    const [sumRes] = await Promise.all([getUnitLedgerSummary(unitId), fetchTransactions()]);
+    setSummary(sumRes.data?.data || sumRes.data || summary);
+  };
+
+  const openRowMenu = (e, tx) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    setRowMenu({ tx, top: r.bottom + 4, right: window.innerWidth - r.right });
+  };
+
+  const downloadRowInvoice = async (tx) => {
+    try {
+      await downloadInvoicePdf(unitId, tx.invoiceId, `${tx.invoiceNumber || `INV-${tx.invoiceId}`}.pdf`);
+    } catch {
+      toast.error('Could not download the invoice');
+    }
+  };
+
+  const confirmDelete = async () => {
+    setDeleting(true);
+    try {
+      await deleteInvoice(unitId, deleteTx.invoiceId);
+      toast.success(`${deleteTx.invoiceNumber} deleted`);
+      setDeleteTx(null);
+      await reloadAll();
+    } catch (err) {
+      toast.error(err.response?.data?.message || err.response?.data?.error || 'Could not delete the invoice');
+    } finally {
+      setDeleting(false);
+    }
   };
 
   const handleExport = () => {
@@ -310,6 +351,17 @@ const UnitLedgerPage = () => {
           </Card.Content>
         </Card>
 
+        {/* Recurring charges (same as on the unit page) */}
+        <RecurringSection
+            associationId={associationId}
+            unitId={unitId}
+            type="CHARGE"
+            title="Recurring Charges"
+            subtitle="Generate repeat invoices for this unit from a saved schedule."
+            addLabel="Add Recurring Charge"
+            onChanged={() => { fetchTransactions(); getUnitLedgerSummary(unitId).then((r) => setSummary(r.data?.data || r.data)).catch(() => {}); }}
+        />
+
         {/* Filter Interactive Component Row */}
         <form onSubmit={handleApplyFilters} className="bg-white border border-gray-300 rounded-xl p-6 shadow-sm mb-8">
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 items-end">
@@ -319,12 +371,7 @@ const UnitLedgerPage = () => {
                   name="dateRangePreset"
                   value={dateRangePreset}
                   onChange={handlePresetChange}
-                  options={[
-                    { value: 'This Month', label: 'This Month' },
-                    { value: 'Last Month', label: 'Last Month' },
-                    { value: 'This Year', label: 'This Year' },
-                    { value: 'Custom', label: 'Custom' }
-                  ]}
+                  options={DATE_RANGE_LABELS.map((l) => ({ value: l, label: l === 'Custom' ? 'Custom range' : l }))}
               />
             </div>
 
@@ -395,6 +442,12 @@ const UnitLedgerPage = () => {
                 Create Invoice
               </Button>
               <Button
+                  variant="outline"
+                  onClick={() => navigate(`/dashboard/associations/${associationId}/units/${unitId}/recurring/new?type=CHARGE`)}
+              >
+                Add Recurring Charge
+              </Button>
+              <Button
                   variant="primary"
                   onClick={() => navigate(`/dashboard/associations/${associationId}/units/${unitId}/payment/receive`)}
               >
@@ -406,6 +459,19 @@ const UnitLedgerPage = () => {
               >
                 Export
               </Button>
+              <div className="relative">
+                <Button variant="outline" onClick={() => setMoreOpen((o) => !o)} aria-label="More actions">
+                  <MoreVertical size={16} />
+                </Button>
+                {moreOpen && (
+                  <div className="absolute right-0 mt-1 w-40 bg-white border border-gray-200 rounded-md shadow-lg z-20 py-1">
+                    <button className="block w-full text-left px-4 py-2 text-sm hover:bg-gray-50"
+                      onClick={() => navigate(`/dashboard/associations/${associationId}/units/${unitId}/issue-credit`)}>Issue Credit</button>
+                    <button className="block w-full text-left px-4 py-2 text-sm hover:bg-gray-50"
+                      onClick={() => navigate(`/dashboard/associations/${associationId}/units/${unitId}/issue-refund`)}>Issue Refund</button>
+                  </div>
+                )}
+              </div>
             </div>
           </div>
 
@@ -421,17 +487,23 @@ const UnitLedgerPage = () => {
                 <table className="w-full table-auto border-collapse">
                   <thead style={{ backgroundColor: "#a9c3f7" }}>
                   <tr>
-                    <th className="border-r border-gray-300 p-4 text-xs font-bold uppercase text-gray-800 text-center">Date</th>
+                    <th className="border-r border-gray-300 p-4 text-xs font-bold uppercase text-gray-800 text-center">
+                      <button type="button" onClick={() => setDateSort((d) => (d === 'asc' ? 'desc' : 'asc'))}
+                              className="inline-flex items-center gap-1 uppercase font-bold hover:text-blue-900" title="Sort by date">
+                        Date {dateSort === 'asc' ? <ArrowUp size={13} /> : <ArrowDown size={13} />}
+                      </button>
+                    </th>
                     <th className="border-r border-gray-300 p-4 text-xs font-bold uppercase text-gray-800 text-center">Description</th>
                     <th className="border-r border-gray-300 p-4 text-xs font-bold uppercase text-gray-800 text-center">Account</th>
                     <th className="border-r border-gray-300 p-4 text-xs font-bold uppercase text-gray-800 text-center">Type</th>
                     <th className="border-r border-gray-300 p-4 text-xs font-bold uppercase text-gray-800 text-center">Charges</th>
                     <th className="border-r border-gray-300 p-4 text-xs font-bold uppercase text-gray-800 text-center">Payments</th>
-                    <th className="p-4 text-xs font-bold uppercase text-gray-800 text-center">Balance</th>
+                    <th className="border-r border-gray-300 p-4 text-xs font-bold uppercase text-gray-800 text-center">Balance</th>
+                    <th className="p-4 text-xs font-bold uppercase text-gray-800 text-center">Actions</th>
                   </tr>
                   </thead>
                   <tbody className="divide-y divide-gray-200 text-gray-700">
-                  {transactions.map((tx) => {
+                  {sortedTransactions.map((tx) => {
                     // Determine if this transaction is a charge or a payment
                     const isCharge = tx.transactionType === 'CHARGE';
                     // A credit lowers the balance like a payment, so it sits in the Payments column
@@ -441,12 +513,13 @@ const UnitLedgerPage = () => {
                         <tr key={tx.id} className="hover:bg-gray-50">
                           {/* Date */}
                           <td className="border-r border-gray-200 p-4 text-sm text-center text-gray-600 whitespace-nowrap">
-                            {tx.date}
+                            {fmtDate(tx.date)}
                           </td>
 
                           {/* Description */}
                           <td className="border-r border-gray-200 p-4 text-sm text-center text-gray-600">
                             {tx.description || '—'}
+                            {tx.invoiceNumber && <div className="text-xs text-gray-500 mt-0.5">{tx.invoiceNumber}</div>}
                           </td>
 
                           {/* Account */}
@@ -474,8 +547,19 @@ const UnitLedgerPage = () => {
                           </td>
 
                           {/* Balance */}
-                          <td className="p-4 text-sm text-center whitespace-nowrap font-bold text-blue-600">
+                          <td className="border-r border-gray-200 p-4 text-sm text-center whitespace-nowrap font-bold text-blue-600">
                             ${Number(tx.runningBalance ?? 0).toFixed(2)}
+                          </td>
+
+                          {/* Actions */}
+                          <td className="p-4 text-center">
+                            {(tx.invoiceId || tx.paymentId) ? (
+                              <button type="button" aria-label="Row actions"
+                                      className="p-1.5 rounded-md text-gray-500 hover:bg-gray-100"
+                                      onClick={(e) => openRowMenu(e, tx)}>
+                                <MoreVertical size={16} />
+                              </button>
+                            ) : null}
                           </td>
                         </tr>
                     );
@@ -485,6 +569,66 @@ const UnitLedgerPage = () => {
               </div>
           )}
         </div>
+
+        {/* Row actions menu */}
+        {rowMenu && ReactDOM.createPortal(
+          <>
+            <div className="fixed inset-0 z-9999" onClick={() => setRowMenu(null)} />
+            <div className="fixed z-10000 w-52 bg-white border border-gray-200 rounded-md shadow-lg py-1"
+                 style={{ top: rowMenu.top, right: rowMenu.right }}>
+              {rowMenu.tx.invoiceId ? (
+                <>
+                  <button className="block w-full text-left px-4 py-2 text-sm hover:bg-gray-50"
+                          onClick={() => { setViewInvoiceId(rowMenu.tx.invoiceId); setRowMenu(null); }}>View Invoice</button>
+                  <button className="block w-full text-left px-4 py-2 text-sm hover:bg-gray-50"
+                          onClick={() => { navigate(`/dashboard/associations/${associationId}/units/${unitId}/invoice/${rowMenu.tx.invoiceId}/edit`); setRowMenu(null); }}>Edit</button>
+                  <button className="block w-full text-left px-4 py-2 text-sm hover:bg-gray-50"
+                          onClick={() => { downloadRowInvoice(rowMenu.tx); setRowMenu(null); }}>Prepare / Download Invoice</button>
+                  <button className="block w-full text-left px-4 py-2 text-sm hover:bg-gray-50"
+                          onClick={() => { setEmailInvoiceId(rowMenu.tx.invoiceId); setRowMenu(null); }}>Send by Email</button>
+                  <button className="block w-full text-left px-4 py-2 text-sm text-red-600 hover:bg-red-50"
+                          onClick={() => { setDeleteTx(rowMenu.tx); setRowMenu(null); }}>Delete</button>
+                </>
+              ) : (
+                <button className="block w-full text-left px-4 py-2 text-sm hover:bg-gray-50"
+                        onClick={() => { setEditPaymentTx(rowMenu.tx); setRowMenu(null); }}>Edit</button>
+              )}
+            </div>
+          </>,
+          document.body
+        )}
+
+        {viewInvoiceId && (
+          <InvoiceViewModal
+            unitId={unitId}
+            invoiceId={viewInvoiceId}
+            onClose={() => setViewInvoiceId(null)}
+            onSendEmail={(id) => { setViewInvoiceId(null); setEmailInvoiceId(id); }}
+          />
+        )}
+        {emailInvoiceId && (
+          <InvoiceEmailModal unitId={unitId} invoiceId={emailInvoiceId} onClose={() => setEmailInvoiceId(null)} />
+        )}
+        {editPaymentTx && (
+          <PaymentEditModal
+            unitId={unitId}
+            associationId={associationId}
+            entry={editPaymentTx}
+            onClose={() => setEditPaymentTx(null)}
+            onSaved={() => { setEditPaymentTx(null); reloadAll(); }}
+          />
+        )}
+        {deleteTx && (
+          <ConfirmDialog
+            title="Delete invoice"
+            message={`Delete ${deleteTx.invoiceNumber}? This will also remove its charge from the unit ledger.`}
+            confirmLabel="Confirm"
+            danger
+            busy={deleting}
+            onCancel={() => setDeleteTx(null)}
+            onConfirm={confirmDelete}
+          />
+        )}
 
         {/* Receive Payment Modal (FE-01, FE-14) */}
         {showPaymentModal && (

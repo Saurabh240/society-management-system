@@ -54,7 +54,22 @@ public record OwnerUpdateRequest(
 
         @Schema(description = "Alternate ZIP")
         @Pattern(regexp = "^\\d{5}(-\\d{4})?$", message = "Invalid alternate ZIP format")
-        String altZip
+        String altZip,
+
+        @Schema(description = "Unit whose owner-link (board member / ownership period) is updated")
+        Long unitId,
+
+        Boolean isBoardMember,
+
+        com.gstech.saas.associations.owner.enums.BoardDesignation designation,
+
+        java.time.LocalDate termStartDate,
+
+        java.time.LocalDate termEndDate,
+
+        java.time.LocalDate ownershipStartDate,
+
+        java.time.LocalDate ownershipEndDate
 ) {
     public OwnerUpdateRequest {
         if (firstName != null) firstName = firstName.trim();

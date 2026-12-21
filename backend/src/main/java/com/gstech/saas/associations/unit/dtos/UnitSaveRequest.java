@@ -58,12 +58,16 @@ public record UnitSaveRequest(
         String renterEmail,
 
         @Schema(description = "Renter phone", example = "+1234567890")
-        String renterPhone
+        String renterPhone,
+
+        @Schema(description = "Opening balance type: DEBIT (owner owes, creates an opening invoice) or CREDIT (creates an opening credit)", example = "DEBIT")
+        String balanceType
 ) {
     public UnitSaveRequest {
         if (unitNumber != null) unitNumber = unitNumber.trim();
         if (street != null) street = street.trim();
         if (state != null) state = state.trim().toUpperCase();
         if (balance == null) balance = BigDecimal.ZERO;
+        balanceType = "CREDIT".equalsIgnoreCase(balanceType) ? "CREDIT" : "DEBIT";
     }
 }

@@ -36,7 +36,7 @@ export default function BookDemoPage() {
     }
   };
 
-  const input = "w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-gray-800";
+  const input = "w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]";
 
   if (done) {
     return (

@@ -8,6 +8,7 @@ import Card from "@/components/ui/Card";
 import Button from "@/components/ui/Button";
 import Select from "@/components/ui/Select";
 import Input from "@/components/ui/Input";
+import PhoneInput from "@/components/ui/PhoneInput";
 import { getUnitById, updateUnit } from "../unitApi";
 
 export default function AssociationUnitEdit() {
@@ -257,7 +258,7 @@ export default function AssociationUnitEdit() {
         onChange={handleChange}
       />
 
-      <Input
+      <PhoneInput
         label="Phone"
         name="renterPhone"
         value={formData.renterPhone}

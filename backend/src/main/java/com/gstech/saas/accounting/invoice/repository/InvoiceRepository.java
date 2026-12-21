@@ -14,6 +14,8 @@ import java.util.List;
 public interface InvoiceRepository extends JpaRepository<Invoice, Long> {
     List<Invoice> findByUnitIdAndTenantIdOrderByInvoiceDateDesc(Long unitId, Long tenantId);
 
+    List<Invoice> findByTenantIdAndJournalIdIn(Long tenantId, java.util.Collection<Long> journalIds);
+
     List<Invoice> findByTenantIdAndInvoiceDateBetweenAndAssociationId(
             Long tenantId, LocalDate from, LocalDate to, Long associationId);
 

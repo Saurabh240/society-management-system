@@ -1,6 +1,9 @@
 
 
 import { useEffect, useState } from "react";
+import { formatPhone } from "@/shared/utils/phone";
+import { designationLabel } from "../ownerConstants";
+import { fmtDate } from "@/shared/utils/dates";
 import { useNavigate, useParams, useLocation } from "react-router-dom";
 import { toast } from "react-toastify";
 import { Pencil } from "lucide-react";
@@ -116,6 +119,15 @@ const OwnershipAccountDetails = () => {
             </div>
           </section>
 
+          {/* Ownership Period */}
+          <section className="space-y-6">
+            <h4 className="text-lg font-semibold">Ownership Period</h4>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <Field label="Start Date" value={fmtDate(owner.ownershipStartDate)} />
+              <Field label="End Date"   value={owner.ownershipEndDate ? fmtDate(owner.ownershipEndDate) : "Current owner"} />
+            </div>
+          </section>
+
           {/* Primary Address */}
           <section className="space-y-6">
             <h4 className="text-lg font-semibold">Primary Address</h4>
@@ -150,8 +162,8 @@ const OwnershipAccountDetails = () => {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <Field label="Email Address"     value={owner.email} />
               <Field label="Alternative Email" value={owner.altEmail} />
-              <Field label="Phone Number"      value={owner.phone} />
-              <Field label="Alternative Phone" value={owner.altPhone} />
+              <Field label="Phone Number"      value={formatPhone(owner.phone)} />
+              <Field label="Alternative Phone" value={formatPhone(owner.altPhone)} />
             </div>
           </section>
 
@@ -173,9 +185,9 @@ const OwnershipAccountDetails = () => {
 
             {owner.isBoardMember && (
               <div className="grid grid-cols-1 md:grid-cols-3 gap-6 p-6 bg-gray-50/50 rounded-xl border border-gray-200">
-                <Field label="Designation"   value={owner.designation} />
-                <Field label="Term Start Date" value={owner.termStartDate ? new Date(owner.termStartDate).toLocaleDateString() : "—"} />
-                <Field label="Term End Date"   value={owner.termEndDate   ? new Date(owner.termEndDate).toLocaleDateString()   : "—"} />
+                <Field label="Designation"   value={designationLabel(owner.designation)} />
+                <Field label="Term Start Date" value={fmtDate(owner.termStartDate)} />
+                <Field label="Term End Date"   value={fmtDate(owner.termEndDate)} />
               </div>
             )}
           </section>

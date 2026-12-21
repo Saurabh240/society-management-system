@@ -45,7 +45,7 @@ export default function ViewEmailModal({ email, onClose }) {
             <div className="space-y-3 mb-6">
               <div className="flex items-center gap-4">
                 <span className="text-sm text-gray-500 w-16">From:</span>
-                <span className="text-sm text-gray-900">admin@example.com</span>
+                <span className="text-sm text-gray-900">{data.fromEmail || "—"}</span>
               </div>
               <div className="flex items-center gap-4">
                 <span className="text-sm text-gray-500 w-16">To:</span>
@@ -69,7 +69,7 @@ export default function ViewEmailModal({ email, onClose }) {
 
             <div>
               <span className="text-sm text-gray-500 block mb-2">Message:</span>
-              <div className="border border-gray-200 rounded-lg p-4 min-h-160px bg-gray-50 text-sm text-gray-500">
+              <div className="border border-gray-200 rounded-lg p-4 min-h-160px bg-gray-50 text-sm text-gray-700 whitespace-pre-wrap">
                 {data.body || "(No message content)"}
               </div>
             </div>

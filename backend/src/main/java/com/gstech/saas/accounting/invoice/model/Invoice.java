@@ -51,6 +51,10 @@ public class Invoice extends BaseEntity {
     @Column(columnDefinition = "TEXT")
     private String notes;
 
+    /** Journal entry that booked this invoice's charge (links ledger rows back to the invoice). */
+    @Column(name = "journal_id")
+    private Long journalId;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
     @Builder.Default

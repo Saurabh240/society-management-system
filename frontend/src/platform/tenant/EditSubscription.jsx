@@ -108,7 +108,7 @@ export default function EditSubscription() {
           </p>
           <div className="w-full bg-gray-200 rounded-full h-3 overflow-hidden">
             <div
-              className="h-3 rounded-full bg-gray-800 transition-all duration-500"
+              className="h-3 rounded-full bg-[var(--color-primary)] transition-all duration-500"
               style={{ width: `${usagePercent}%` }}
             />
           </div>
@@ -132,7 +132,7 @@ export default function EditSubscription() {
                 <select
                   value={plan}
                   onChange={(e) => changePlan(e.target.value)}
-                  className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-gray-800"
+                  className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]"
                 >
                   <option value="FREE">Free (15 units)</option>
                   <option value="BASIC">Basic</option>
@@ -156,7 +156,7 @@ export default function EditSubscription() {
                   onChange={(e) =>
                     setUnitLimit(Math.max(1, Number(e.target.value)))
                   }
-                  className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-gray-800"
+                  className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]"
                 />
               </div>
 
@@ -168,7 +168,7 @@ export default function EditSubscription() {
                 <select
                   value={status}
                   onChange={(e) => setStatus(e.target.value)}
-                  className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-gray-800"
+                  className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]"
                 >
                   <option value="ACTIVE">Active</option>
                   <option value="INACTIVE">Inactive</option>
@@ -204,7 +204,7 @@ export default function EditSubscription() {
         <Button
           onClick={handleSave}
           disabled={saving || loadingSubscription}
-          className="bg-gray-900 text-white hover:bg-gray-700"
+          className="bg-[var(--color-primary)] text-white hover:bg-[var(--color-primary-hover)]"
         >
           {saving ? <Loader /> : "Save Changes"}
         </Button>

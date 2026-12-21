@@ -36,6 +36,8 @@ public class OwnerService {
     private final UnitRepository unitRepository;
     private final AssociationRepository associationRepository;
     private final AuditService auditService;
+    @jakarta.persistence.PersistenceContext
+    private jakarta.persistence.EntityManager entityManager;
 
     @Transactional
     public OwnerListResponseType save(OwnerSaveRequest request, Long userId) {
@@ -78,7 +80,13 @@ public class OwnerService {
                 .designation(request.isBoardMember() ? request.designation() : null)
                 .termStartDate(request.isBoardMember() ? request.termStartDate() : null)
                 .termEndDate(request.isBoardMember() ? request.termEndDate() : null)
+                .ownershipStartDate(request.ownershipStartDate() != null ? request.ownershipStartDate() : java.time.LocalDate.now())
+                .ownershipEndDate(request.ownershipEndDate())
                 .build();
+        if (unitOwner.getOwnershipEndDate() != null
+                && unitOwner.getOwnershipEndDate().isBefore(unitOwner.getOwnershipStartDate())) {
+            throw new OwnerExceptions("Ownership end date cannot be before the start date", HttpStatus.BAD_REQUEST);
+        }
 
         unitOwner.validateBoardMemberFields();  // domain validation on entity
         unitOwnerRepository.save(unitOwner);
@@ -161,6 +169,31 @@ public class OwnerService {
         Optional.ofNullable(request.altZip()).ifPresent(owner::setAltZip);
 
         Owner saved = ownerRepository.save(owner);
+
+        // Board member status and ownership period live on the unit<->owner link,
+        // so they are saved here when the edit form sends the unit.
+        if (request.unitId() != null) {
+            UnitOwner link = unitOwnerRepository.findByUnitIdAndOwnerId(request.unitId(), id)
+                    .orElseThrow(() -> new OwnerExceptions("Owner is not linked to this unit", HttpStatus.NOT_FOUND));
+            if (request.isBoardMember() != null) {
+                if (request.isBoardMember()) {
+                    link.setBoardMember(true);
+                    link.setDesignation(request.designation());
+                    link.setTermStartDate(request.termStartDate());
+                    link.setTermEndDate(request.termEndDate());
+                } else {
+                    link.clearBoardMemberInfo();
+                }
+            }
+            if (request.ownershipStartDate() != null) link.setOwnershipStartDate(request.ownershipStartDate());
+            link.setOwnershipEndDate(request.ownershipEndDate());
+            if (link.getOwnershipEndDate() != null && link.getOwnershipStartDate() != null
+                    && link.getOwnershipEndDate().isBefore(link.getOwnershipStartDate())) {
+                throw new OwnerExceptions("Ownership end date cannot be before the start date", HttpStatus.BAD_REQUEST);
+            }
+            link.validateBoardMemberFields();
+            unitOwnerRepository.save(link);
+        }
         auditService.log(UPDATE.name(), ENTITY, id, userId);
         log.info("Owner updated: id={}", id);
         return toListResponse(saved);
@@ -169,9 +202,56 @@ public class OwnerService {
     @Transactional
     public void delete(Long id, Long userId) {
         Owner owner = findOwnerForTenant(id);
+        if (hasTransactions(id)) {
+            throw new OwnerExceptions(
+                    "This owner has transactions (ledger entries, emails or messages) and cannot be deleted. "
+                            + "Use Replace Owner instead; the owner stays on record as a former owner.",
+                    HttpStatus.CONFLICT);
+        }
         ownerRepository.delete(owner);  // cascades to unit_owners via orphanRemoval
         auditService.log(DELETE.name(), ENTITY, id, userId);
         log.info("Owner deleted: id={}, tenantId={}", id, owner.getTenantId());
+    }
+
+    /** Ledger entries on any of the owner's units, or communications sent to the owner. */
+    public boolean hasTransactions(Long ownerId) {
+        Number ledger = (Number) entityManager.createNativeQuery(
+                "SELECT COUNT(*) FROM ledger_entries l WHERE l.unit_id IN "
+                        + "(SELECT uo.unit_id FROM unit_owners uo WHERE uo.owner_id = :id)")
+                .setParameter("id", ownerId).getSingleResult();
+        if (ledger.longValue() > 0) return true;
+        Number mail = (Number) entityManager.createNativeQuery(
+                "SELECT COUNT(*) FROM communication_mailing_recipients r WHERE r.owner_id = :id")
+                .setParameter("id", ownerId).getSingleResult();
+        return mail.longValue() > 0;
+    }
+
+    public java.util.Map<String, Boolean> transactionStatus(Long ownerId) {
+        findOwnerForTenant(ownerId);
+        return java.util.Map.of("hasTransactions", hasTransactions(ownerId));
+    }
+
+    /**
+     * Replace the owner of a unit: the old owner stays on record as a former owner
+     * (so ledger, emails and messages keep their history) and a new owner is added.
+     */
+    @Transactional
+    public OwnerListResponseType replaceOwner(Long oldOwnerId, OwnerSaveRequest request, Long userId) {
+        Long tenantId = requireTenantId();
+        findOwnerForTenant(oldOwnerId);
+        UnitOwner oldLink = unitOwnerRepository.findByUnitIdAndOwnerId(request.unitId(), oldOwnerId)
+                .orElseThrow(() -> new OwnerExceptions("Owner is not linked to this unit", HttpStatus.NOT_FOUND));
+        if (!oldLink.isActive()) {
+            throw new OwnerExceptions("This owner has already been replaced", HttpStatus.CONFLICT);
+        }
+        java.time.LocalDate start = request.ownershipStartDate() != null ? request.ownershipStartDate() : java.time.LocalDate.now();
+        oldLink.setActive(false);
+        oldLink.setPrimary(false);
+        oldLink.setOwnershipEndDate(start);
+        unitOwnerRepository.save(oldLink);
+        auditService.log(UNIT_UNLINKED.name(), ENTITY, oldOwnerId, userId);
+        log.info("Owner {} replaced on unit {} (tenant {})", oldOwnerId, request.unitId(), tenantId);
+        return save(request, userId);
     }
 
     @Transactional
@@ -308,7 +388,9 @@ public class OwnerService {
                 unitOwner.isBoardMember(),
                 unitOwner.getDesignation(),
                 unitOwner.getTermStartDate(),
-                unitOwner.getTermEndDate());
+                unitOwner.getTermEndDate(),
+                unitOwner.getOwnershipStartDate(),
+                unitOwner.getOwnershipEndDate());
     }
 
     private BoardMemberResponse toBoardMemberResponse(Owner owner, UnitOwner unitOwner) {

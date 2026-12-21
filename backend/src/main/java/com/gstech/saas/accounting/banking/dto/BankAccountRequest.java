@@ -31,5 +31,8 @@ public record BankAccountRequest(
         Boolean checkPrintingEnabled,
 
         @PositiveOrZero(message = "Balance must be zero or positive")
-        BigDecimal balance
+        BigDecimal balance,
+
+        /** Date of the opening balance transaction (defaults to today). */
+        java.time.LocalDate openingBalanceDate
 ) {}
